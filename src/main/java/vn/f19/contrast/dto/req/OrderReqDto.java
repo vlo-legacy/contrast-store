@@ -10,6 +10,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Data
@@ -27,16 +28,19 @@ public class OrderReqDto {
     @Schema(description = "Số điện thoại khách hàng", example = "0987654321", required = true)
     private String phoneNumber;
 
-    @NotBlank(message = "Địa chỉ không được để trống")
-    @Schema(description = "Địa chỉ giao hàng", example = "123 Đường ABC, Quận XYZ, TP. Hà Nội", required = true)
-    private String address;
+    @NotNull(message = "ID cửa hàng không được để trống")
+    @Schema(description = "ID của cửa hàng", example = "1", required = true)
+    private Long storeId;
+
+    @Schema(description = "ID của voucher thành viên muốn sử dụng (nếu có)", example = "123")
+    private Long memberVoucherId;
+
+    @NotNull(message = "Thời gian nhận hàng không được để trống")
+    @Schema(description = "Thời gian nhận hàng", example = "2023-06-15T20:30:00", required = true)
+    private LocalDateTime pickupTime;
 
     @Schema(description = "Ghi chú cho đơn hàng", example = "Giao hàng trong giờ hành chính")
     private String notes;
-
-    @NotNull(message = "Phương thức thanh toán không được để trống")
-    @Schema(description = "Phương thức thanh toán", example = "CASH", required = true, allowableValues = {"CASH", "CREDIT_CARD", "MOMO", "ZALOPAY"})
-    private String paymentMethod;
 
     @NotEmpty(message = "Giỏ hàng không được trống")
     @Valid

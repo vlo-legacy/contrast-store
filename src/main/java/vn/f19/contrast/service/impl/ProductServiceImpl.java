@@ -301,7 +301,7 @@ public class ProductServiceImpl implements ProductService {
         List<ProductResDto> productResDtos = products.stream()
                 .map(productMapper::toDto)
                 .collect(Collectors.toList());
-        
+                
         return new ResponseDto(new GridResDto(productResDtos.size(), productResDtos));
     }
     
@@ -352,19 +352,19 @@ public class ProductServiceImpl implements ProductService {
     public ResponseDto deleteProduct(Long id) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
-        
+                
         try {
             // Try to delete the product image if exists
             if (product.getImageUrl() != null && !product.getImageUrl().isEmpty()) {
-                try {
+            try {
                     minioUtils.removeFile(bucketName, product.getImageUrl());
-                } catch (Exception e) {
-                    log.error("Error deleting product image: {}", e.getMessage());
-                }
+            } catch (Exception e) {
+                log.error("Error deleting product image: {}", e.getMessage());
             }
-            
+        }
+        
             productRepository.delete(product);
-            return new ResponseDto("Xóa sản phẩm thành công");
+        return new ResponseDto("Xóa sản phẩm thành công");
         } catch (Exception e) {
             throw new BadRequestException("Không thể xóa sản phẩm: " + e.getMessage());
         }
@@ -399,8 +399,8 @@ public class ProductServiceImpl implements ProductService {
         product.setIsDiscounted(isDiscounted);
         
         if (isDiscounted) {
-            product.setDiscountPercentage(discountPercentage);
-            
+        product.setDiscountPercentage(discountPercentage);
+        
             // Calculate discounted price
             BigDecimal discountAmount = product.getPrice()
                     .multiply(BigDecimal.valueOf(discountPercentage))
@@ -420,9 +420,9 @@ public class ProductServiceImpl implements ProductService {
     
     private ProductReqDto parseProductData(String productData) {
         try {
-            JSONObject jsonObject = new JSONObject(productData);
+        JSONObject jsonObject = new JSONObject(productData);
             
-            ProductReqDto productReqDto = new ProductReqDto();
+        ProductReqDto productReqDto = new ProductReqDto();
             if (jsonObject.has("name")) productReqDto.setName(jsonObject.getString("name"));
             if (jsonObject.has("description")) productReqDto.setDescription(jsonObject.getString("description"));
             if (jsonObject.has("price")) productReqDto.setPrice(new BigDecimal(jsonObject.getString("price")));
@@ -433,8 +433,8 @@ public class ProductServiceImpl implements ProductService {
             if (jsonObject.has("isAvailable")) productReqDto.setIsAvailable(jsonObject.getBoolean("isAvailable"));
             if (jsonObject.has("quantity")) productReqDto.setQuantity(jsonObject.getInt("quantity"));
             if (jsonObject.has("imageUrl")) productReqDto.setImageUrl(jsonObject.getString("imageUrl"));
-            
-            return productReqDto;
+        
+        return productReqDto;
         } catch (Exception e) {
             log.error("Error parsing product data: ", e);
             throw new BadRequestException("Dữ liệu không hợp lệ: " + e.getMessage());
@@ -447,7 +447,7 @@ public class ProductServiceImpl implements ProductService {
             String originalFilename = image.getOriginalFilename();
             String extension = originalFilename != null ? originalFilename.substring(originalFilename.lastIndexOf(".")) : ".jpg";
             String filename = "products/" + UUID.randomUUID().toString() + extension;
-            
+        
             // Upload file to Minio
             minioUtils.uploadFile(bucketName, image, filename, image.getContentType());
             

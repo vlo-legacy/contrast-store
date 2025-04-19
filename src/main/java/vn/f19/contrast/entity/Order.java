@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,6 +27,20 @@ public class Order extends Audit {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "member_id")
     private Member member;
+    
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "store_id")
+    private Store store;
+    
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "member_voucher_id")
+    private MemberVoucher memberVoucher;
+    
+    @Column
+    private BigDecimal discountAmount;
+    
+    @Column
+    private LocalDateTime pickupTime;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> items = new ArrayList<>();
@@ -38,8 +53,6 @@ public class Order extends Audit {
 
     @Column(nullable = false)
     private String paymentStatus; // PENDING, PAID, FAILED
-
-    private String paymentMethod; // CASH, CARD, MOBILE_WALLET
 
     // Helper method to add an item to the order
     public void addItem(OrderItem item) {

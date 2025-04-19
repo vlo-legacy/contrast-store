@@ -37,10 +37,14 @@ public abstract class OrderMapper {
     @Mapping(target = "id", source = "id")
     @Mapping(target = "orderNumber", source = "orderNumber")
     @Mapping(target = "memberId", source = "member.id")
+    @Mapping(target = "storeId", source = "store.id")
+    @Mapping(target = "memberVoucherId", source = "memberVoucher.id")
+    @Mapping(target = "voucherCode", source = "memberVoucher.code")
+    @Mapping(target = "discountAmount", source = "discountAmount")
+    @Mapping(target = "pickupTime", source = "pickupTime")
     @Mapping(target = "totalAmount", source = "totalAmount")
     @Mapping(target = "status", source = "status")
     @Mapping(target = "paymentStatus", source = "paymentStatus")
-    @Mapping(target = "paymentMethod", source = "paymentMethod")
     @Mapping(target = "items", source = "items")
     public abstract OrderResDto toDto(Order order);
 

@@ -34,7 +34,7 @@ public class CartServiceImpl implements CartService {
     private final IAuthenticationFacade authenticationFacade;
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional()
     public ResponseDto getCart() {
         String userId = authenticationFacade.getCurrentUser().getId();
         // Find member by userId

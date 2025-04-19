@@ -9,10 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.f19.contrast.dto.req.OrderItemReqDto;
 import vn.f19.contrast.dto.req.OrderReqDto;
-import vn.f19.contrast.dto.res.GridResDto;
-import vn.f19.contrast.dto.res.OrderItemResDto;
-import vn.f19.contrast.dto.res.OrderResDto;
-import vn.f19.contrast.dto.res.ResponseDto;
+import vn.f19.contrast.dto.res.*;
 import vn.f19.contrast.entity.*;
 import vn.f19.contrast.exception.ResourceNotFoundException;
 import vn.f19.contrast.mapper.OrderMapper;
@@ -22,6 +19,8 @@ import vn.f19.contrast.service.OrderService;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -37,6 +36,8 @@ public class OrderServiceImpl implements OrderService {
     private final ProductOptionRepository productOptionRepository;
     private final OrderMapper orderMapper;
     private final IAuthenticationFacade authenticationFacade;
+    private final StoreRepository storeRepository;
+    private final MemberVoucherRepository memberVoucherRepository;
 
     @Override
     @Transactional
@@ -46,13 +47,18 @@ public class OrderServiceImpl implements OrderService {
         Member member = memberRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
         
+        // Find store by id
+        Store store = storeRepository.findById(orderReqDto.getStoreId())
+                .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + orderReqDto.getStoreId()));
+        
         // Create order
         Order order = new Order();
         order.setOrderNumber(generateOrderNumber());
         order.setMember(member);
+        order.setStore(store);
         order.setStatus("PENDING");
         order.setPaymentStatus("PENDING");
-        order.setPaymentMethod(orderReqDto.getPaymentMethod());
+        order.setPickupTime(orderReqDto.getPickupTime());
         
         // Process order items
         BigDecimal totalAmount = BigDecimal.ZERO;
@@ -102,6 +108,46 @@ public class OrderServiceImpl implements OrderService {
         
         order.setTotalAmount(totalAmount);
         
+        // Process voucher if provided
+        if (orderReqDto.getMemberVoucherId() != null) {
+            MemberVoucher memberVoucher = memberVoucherRepository.findByIdAndMemberIdAndIsUsedFalse(
+                    orderReqDto.getMemberVoucherId(), member.getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Valid voucher not found with id: " + 
+                            orderReqDto.getMemberVoucherId() + " for member: " + member.getId()));
+            
+            // Check voucher validity
+            Voucher voucher = memberVoucher.getVoucher();
+            LocalDateTime now = LocalDateTime.now();
+            
+            if (voucher.getValidFrom().isAfter(now) || voucher.getValidTo().isBefore(now)) {
+                throw new IllegalStateException("Voucher is not valid at this time");
+            }
+            
+            if (!Boolean.TRUE.equals(voucher.getIsActive())) {
+                throw new IllegalStateException("Voucher is not active");
+            }
+            
+            // Apply discount
+            BigDecimal discountAmount = BigDecimal.valueOf(voucher.getDiscountAmount());
+            
+            // Ensure discount doesn't exceed total
+            if (discountAmount.compareTo(totalAmount) > 0) {
+                discountAmount = totalAmount;
+            }
+            
+            order.setDiscountAmount(discountAmount);
+            order.setTotalAmount(totalAmount.subtract(discountAmount));
+            order.setMemberVoucher(memberVoucher);
+            
+            // Mark voucher as used
+            memberVoucher.setIsUsed(true);
+            memberVoucher.setUsedDate(now);
+            memberVoucher.setUsageReference(order.getOrderNumber());
+            memberVoucherRepository.save(memberVoucher);
+        } else {
+            order.setDiscountAmount(BigDecimal.ZERO);
+        }
+        
         // Save order
         Order savedOrder = orderRepository.save(order);
         
@@ -112,7 +158,7 @@ public class OrderServiceImpl implements OrderService {
     @Transactional(readOnly = true)
     public ResponseDto getOrderById(Long id) {
         Order order = orderRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id) );
         return new ResponseDto(orderMapper.toDto(order));
     }
 
@@ -190,10 +236,74 @@ public class OrderServiceImpl implements OrderService {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
         
+        // If order used a voucher, return the voucher
+        if (order.getMemberVoucher() != null) {
+            MemberVoucher memberVoucher = order.getMemberVoucher();
+            memberVoucher.setIsUsed(false);
+            memberVoucher.setUsedDate(null);
+            memberVoucher.setUsageReference(null);
+            memberVoucherRepository.save(memberVoucher);
+        }
+        
         order.setStatus("CANCELLED");
         orderRepository.save(order);
         
         return new ResponseDto("Đơn hàng đã được hủy thành công");
+    }
+
+    @Override
+    public ResponseDto getAvailableTimeSlots(Long storeId, LocalDate date) {
+        // Verify the store exists and get its data
+        Store store = storeRepository.findById(storeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + storeId));
+        
+        // Get the current date and time
+        LocalDate today = LocalDate.now();
+        LocalDateTime now = LocalDateTime.now();
+        
+        // Define time slots (each slot is 15 minutes)
+        List<TimeSlotResDto> timeSlots = new ArrayList<>();
+        
+        // Parse store hours from the Store entity
+        LocalTime openTime;
+        LocalTime closeTime;
+        
+        try {
+            // Parse the opening hours (expected format "HH:mm")
+            openTime = store.getOpenHours() != null ? 
+                    LocalTime.parse(store.getOpenHours()) : 
+                    LocalTime.of(8, 0); // Default if not specified
+                    
+            // Parse the closing hours (expected format "HH:mm")
+            closeTime = store.getCloseHours() != null ? 
+                    LocalTime.parse(store.getCloseHours()) : 
+                    LocalTime.of(22, 0); // Default if not specified
+        } catch (Exception e) {
+            // Handle parsing error by using default hours
+            openTime = LocalTime.of(8, 0);
+            closeTime = LocalTime.of(22, 0);
+        }
+        
+        // Generate time slots in 15-minute intervals
+        for (LocalTime time = openTime; time.isBefore(closeTime); time = time.plusMinutes(15)) {
+            LocalTime endTime = time.plusMinutes(15);
+            
+            // Check availability
+            boolean isAvailable = true;
+            
+            // If the slot is for today and it's already past, mark as unavailable
+            if (date.equals(today) && (time.isBefore(now.toLocalTime()) || time.equals(now.toLocalTime()))) {
+                isAvailable = false;
+            }
+            
+            // Here we could also check the number of existing orders for this time slot
+            // and mark as unavailable if it exceeds the store capacity
+            // This would require a query to count orders by store ID and time slot
+            
+            timeSlots.add(new TimeSlotResDto(time, endTime, isAvailable));
+        }
+        
+        return new ResponseDto(timeSlots);
     }
     
     // Helper methods

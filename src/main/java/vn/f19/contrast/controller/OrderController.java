@@ -9,14 +9,17 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import vn.f19.contrast.dto.req.OrderReqDto;
 import vn.f19.contrast.dto.res.OrderResDto;
 import vn.f19.contrast.dto.res.ResponseDto;
+import vn.f19.contrast.dto.res.TimeSlotResDto;
 import vn.f19.contrast.service.OrderService;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -158,5 +161,23 @@ public class OrderController {
             @Parameter(description = "ID của đơn hàng cần hủy", required = true)
             @PathVariable Long id) {
         return ResponseEntity.ok(orderService.cancelOrder(id));
+    }
+
+    @GetMapping("/time-slots")
+    @Operation(summary = "Lấy khung giờ nhận hàng", 
+              description = "Lấy danh sách các khung giờ đặt hàng khả dụng cho một cửa hàng cụ thể và ngày")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Lấy khung giờ thành công",
+                    content = @Content(schema = @Schema(implementation = TimeSlotResDto.class))),
+        @ApiResponse(responseCode = "404", description = "Không tìm thấy cửa hàng")
+    })
+    public ResponseEntity<ResponseDto> getAvailableTimeSlots(
+            @Parameter(description = "ID của cửa hàng") 
+            @RequestParam Long storeId,
+            
+            @Parameter(description = "Ngày cần lấy khung giờ (định dạng: yyyy-MM-dd)", example = "2023-06-15") 
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        
+        return ResponseEntity.ok(orderService.getAvailableTimeSlots(storeId, date));
     }
 } 

@@ -24,6 +24,21 @@ public class OrderResDto {
     @Schema(description = "ID của thành viên đặt hàng", example = "123")
     private Long memberId;
     
+    @Schema(description = "ID của cửa hàng", example = "1")
+    private Long storeId;
+    
+    @Schema(description = "ID của voucher thành viên đã sử dụng (nếu có)", example = "123")
+    private Long memberVoucherId;
+    
+    @Schema(description = "Mã voucher đã sử dụng (nếu có)", example = "WELCOME2023")
+    private String voucherCode;
+    
+    @Schema(description = "Số tiền giảm giá từ voucher (VNĐ)", example = "100000")
+    private BigDecimal discountAmount;
+    
+    @Schema(description = "Thời gian nhận hàng", example = "2023-06-15T20:30:00")
+    private LocalDateTime pickupTime;
+    
     @Schema(description = "Danh sách các sản phẩm trong đơn hàng")
     private List<OrderItemResDto> items;
     
@@ -37,10 +52,6 @@ public class OrderResDto {
     @Schema(description = "Trạng thái thanh toán đơn hàng", example = "PENDING", 
             allowableValues = {"PENDING", "PAID", "FAILED"})
     private String paymentStatus;
-    
-    @Schema(description = "Phương thức thanh toán", example = "CASH", 
-            allowableValues = {"CASH", "CARD", "MOBILE_WALLET"})
-    private String paymentMethod;
     
     @Schema(description = "Thời điểm tạo đơn hàng", example = "2023-06-15T10:30:00")
     private LocalDateTime createdAt;

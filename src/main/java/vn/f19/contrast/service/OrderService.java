@@ -5,6 +5,7 @@ import vn.f19.contrast.dto.req.OrderReqDto;
 import vn.f19.contrast.dto.res.OrderResDto;
 import vn.f19.contrast.dto.res.ResponseDto;
 
+import java.time.LocalDate;
 import java.util.List;
 
 public interface OrderService {
@@ -17,4 +18,5 @@ public interface OrderService {
     ResponseDto updateOrderStatus(Long id, String status);
     ResponseDto updatePaymentStatus(Long id, String paymentStatus);
     ResponseDto cancelOrder(Long id);
+    ResponseDto getAvailableTimeSlots(Long storeId, LocalDate date);
 } 
