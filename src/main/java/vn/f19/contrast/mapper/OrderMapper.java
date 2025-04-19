@@ -11,6 +11,7 @@ import vn.f19.contrast.dto.res.OrderItemResDto;
 import vn.f19.contrast.dto.res.ProductOptionResDto;
 import vn.f19.contrast.entity.*;
 import vn.f19.contrast.repository.ProductOptionRepository;
+import vn.f19.contrast.util.FileUrlUtils;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -29,6 +30,9 @@ public abstract class OrderMapper {
     
     @Autowired
     protected ProductOptionMapper productOptionMapper;
+    
+    @Autowired
+    protected FileUrlUtils fileUrlUtils;
 
     @Mapping(target = "id", source = "id")
     @Mapping(target = "orderNumber", source = "orderNumber")
@@ -52,7 +56,7 @@ public abstract class OrderMapper {
     @Mapping(target = "id", source = "id")
     @Mapping(target = "productId", source = "product.id")
     @Mapping(target = "productName", source = "product.name")
-    @Mapping(target = "productImageUrl", source = "product.imageUrl")
+    @Mapping(target = "productImageUrl", expression = "java(fileUrlUtils.buildFileUrl(orderItem.getProduct().getImageUrl()))")
     @Mapping(target = "quantity", source = "quantity")
     @Mapping(target = "unitPrice", source = "unitPrice")
     @Mapping(target = "totalPrice", source = "totalPrice")
@@ -78,5 +82,4 @@ public abstract class OrderMapper {
         
         return result;
     }
-
 } 

@@ -8,6 +8,7 @@ import vn.f19.contrast.dto.res.ProductOptionResDto;
 import vn.f19.contrast.entity.Cart;
 import vn.f19.contrast.entity.CartItem;
 import vn.f19.contrast.repository.ProductOptionRepository;
+import vn.f19.contrast.util.FileUrlUtils;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -25,6 +26,9 @@ public abstract class CartMapper {
     @Autowired
     protected ProductOptionMapper productOptionMapper;
     
+    @Autowired
+    protected FileUrlUtils fileUrlUtils;
+    
     @Mapping(target = "id", source = "id")
     @Mapping(target = "memberId", source = "member.id")
     @Mapping(target = "totalAmount", source = "totalAmount")
@@ -36,7 +40,7 @@ public abstract class CartMapper {
     @Mapping(target = "id", source = "id")
     @Mapping(target = "productId", source = "product.id")
     @Mapping(target = "productName", source = "product.name")
-    @Mapping(target = "productImageUrl", source = "product.imageUrl")
+    @Mapping(target = "productImageUrl", expression = "java(fileUrlUtils.buildFileUrl(cartItem.getProduct().getImageUrl()))")
     @Mapping(target = "quantity", source = "quantity")
     @Mapping(target = "unitPrice", source = "unitPrice")
     @Mapping(target = "totalPrice", source = "totalPrice")

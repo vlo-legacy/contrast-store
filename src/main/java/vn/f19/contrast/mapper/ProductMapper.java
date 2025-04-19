@@ -1,10 +1,12 @@
 package vn.f19.contrast.mapper;
 
 import org.mapstruct.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import vn.f19.contrast.dto.req.ProductReqDto;
 import vn.f19.contrast.dto.res.ProductResDto;
 import vn.f19.contrast.entity.Category;
 import vn.f19.contrast.entity.Product;
+import vn.f19.contrast.util.FileUrlUtils;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -14,21 +16,24 @@ import java.util.Date;
 import java.util.List;
 
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
-public interface ProductMapper {
+public abstract class ProductMapper {
+
+    @Autowired
+    protected FileUrlUtils fileUrlUtils;
 
     @Mapping(target = "id", source = "id")
     @Mapping(target = "name", source = "name")
     @Mapping(target = "description", source = "description")
     @Mapping(target = "price", source = "price")
-    @Mapping(target = "imageUrl", source = "imageUrl")
+    @Mapping(target = "imageUrl", expression = "java(fileUrlUtils.buildFileUrl(product.getImageUrl()))")
     @Mapping(target = "category", source = "category.code")
     @Mapping(target = "isDiscounted", source = "isDiscounted")
     @Mapping(target = "discountPercentage", source = "discountPercentage")
     @Mapping(target = "discountedPrice", source = "discountedPrice")
     @Mapping(target = "isAvailable", source = "isAvailable")
-    ProductResDto toDto(Product product);
+    public abstract ProductResDto toDto(Product product);
 
-    List<ProductResDto> toDtoList(List<Product> products);
+    public abstract List<ProductResDto> toDtoList(List<Product> products);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "code", expression = "java(generateProductCode(category, productReqDto.getName()))")
@@ -43,7 +48,7 @@ public interface ProductMapper {
     @Mapping(target = "quantity", expression = "java(productReqDto.getQuantity() != null ? productReqDto.getQuantity() : 0)")
     @Mapping(target = "discountedPrice", ignore = true)
     @Mapping(target = "options", ignore = true)
-    Product createEntityFromDto(ProductReqDto productReqDto, Category category);
+    public abstract Product createEntityFromDto(ProductReqDto productReqDto, Category category);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "code", ignore = true)
@@ -58,10 +63,10 @@ public interface ProductMapper {
     @Mapping(target = "quantity", expression = "java(productReqDto.getQuantity() != null ? productReqDto.getQuantity() : product.getQuantity())")
     @Mapping(target = "discountedPrice", ignore = true)
     @Mapping(target = "options", ignore = true)
-    void updateEntityFromDto(ProductReqDto productReqDto, @MappingTarget Product product, Category category);
+    public abstract void updateEntityFromDto(ProductReqDto productReqDto, @MappingTarget Product product, Category category);
 
     @AfterMapping
-    default void calculateDiscountedPrice(@MappingTarget Product product) {
+    public void calculateDiscountedPrice(@MappingTarget Product product) {
         if (Boolean.TRUE.equals(product.getIsDiscounted()) && product.getDiscountPercentage() > 0) {
             BigDecimal discountAmount = product.getPrice()
                     .multiply(BigDecimal.valueOf(product.getDiscountPercentage()))
@@ -72,13 +77,13 @@ public interface ProductMapper {
         }
     }
 
-    default LocalDateTime convertToLocalDateTime(Date date) {
+    protected LocalDateTime convertToLocalDateTime(Date date) {
         return date != null 
                 ? date.toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime() 
                 : null;
     }
     
-    default String generateProductCode(Category category, String productName) {
+    protected String generateProductCode(Category category, String productName) {
         if (category == null || productName == null) {
             return "UNKNOWN-" + System.currentTimeMillis() % 10000;
         }
