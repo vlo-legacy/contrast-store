@@ -32,6 +32,12 @@ public class ProductResDto {
     @Schema(description = "Danh mục sản phẩm", example = "TEA", allowableValues = {"TEA", "COFFEE", "MILK_TEA", "FRUIT_TEA", "SMOOTHIE"})
     private String category;
     
+    @Schema(description = "ID của cửa hàng", example = "1")
+    private Long storeId;
+    
+    @Schema(description = "Tên cửa hàng", example = "Chi nhánh Nguyễn Huệ")
+    private String storeName;
+    
     @Schema(description = "Đánh dấu sản phẩm có đang giảm giá không", example = "true")
     private Boolean isDiscounted;
     

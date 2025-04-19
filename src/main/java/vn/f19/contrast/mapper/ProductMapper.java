@@ -6,6 +6,7 @@ import vn.f19.contrast.dto.req.ProductReqDto;
 import vn.f19.contrast.dto.res.ProductResDto;
 import vn.f19.contrast.entity.Category;
 import vn.f19.contrast.entity.Product;
+import vn.f19.contrast.entity.Store;
 import vn.f19.contrast.util.FileUrlUtils;
 
 import java.math.BigDecimal;
@@ -22,15 +23,19 @@ public abstract class ProductMapper {
     protected FileUrlUtils fileUrlUtils;
 
     @Mapping(target = "id", source = "id")
-    @Mapping(target = "name", source = "name")
+    @Mapping(target = "name", source = "name")  
     @Mapping(target = "description", source = "description")
     @Mapping(target = "price", source = "price")
     @Mapping(target = "imageUrl", expression = "java(fileUrlUtils.buildFileUrl(product.getImageUrl()))")
     @Mapping(target = "category", source = "category.code")
+    @Mapping(target = "storeId", source = "store.id")
+    @Mapping(target = "storeName", source = "store.name")
     @Mapping(target = "isDiscounted", source = "isDiscounted")
     @Mapping(target = "discountPercentage", source = "discountPercentage")
     @Mapping(target = "discountedPrice", source = "discountedPrice")
     @Mapping(target = "isAvailable", source = "isAvailable")
+    @Mapping(target = "createdAt", expression = "java(convertToLocalDateTime(product.getCreatedDate()))")
+    @Mapping(target = "updatedAt", expression = "java(convertToLocalDateTime(product.getUpdatedDate()))")
     public abstract ProductResDto toDto(Product product);
 
     public abstract List<ProductResDto> toDtoList(List<Product> products);
@@ -42,13 +47,14 @@ public abstract class ProductMapper {
     @Mapping(target = "price", source = "productReqDto.price")
     @Mapping(target = "imageUrl", source = "productReqDto.imageUrl")
     @Mapping(target = "category", source = "category")
+    @Mapping(target = "store", source = "store")
     @Mapping(target = "isDiscounted", source = "productReqDto.isDiscounted")
     @Mapping(target = "discountPercentage", source = "productReqDto.discountPercentage")
     @Mapping(target = "isAvailable", source = "productReqDto.isAvailable")
     @Mapping(target = "quantity", expression = "java(productReqDto.getQuantity() != null ? productReqDto.getQuantity() : 0)")
     @Mapping(target = "discountedPrice", ignore = true)
     @Mapping(target = "options", ignore = true)
-    public abstract Product createEntityFromDto(ProductReqDto productReqDto, Category category);
+    public abstract Product createEntityFromDto(ProductReqDto productReqDto, Category category, Store store);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "code", ignore = true)
@@ -57,13 +63,18 @@ public abstract class ProductMapper {
     @Mapping(target = "price", source = "productReqDto.price")
     @Mapping(target = "imageUrl", source = "productReqDto.imageUrl")
     @Mapping(target = "category", source = "category")
+    @Mapping(target = "store", source = "store")
     @Mapping(target = "isDiscounted", source = "productReqDto.isDiscounted")
     @Mapping(target = "discountPercentage", source = "productReqDto.discountPercentage")
     @Mapping(target = "isAvailable", source = "productReqDto.isAvailable")
     @Mapping(target = "quantity", expression = "java(productReqDto.getQuantity() != null ? productReqDto.getQuantity() : product.getQuantity())")
     @Mapping(target = "discountedPrice", ignore = true)
     @Mapping(target = "options", ignore = true)
-    public abstract void updateEntityFromDto(ProductReqDto productReqDto, @MappingTarget Product product, Category category);
+    @Mapping(target = "createdBy", ignore = true)
+    @Mapping(target = "createdDate", ignore = true)
+    @Mapping(target = "updatedBy", ignore = true)
+    @Mapping(target = "updatedDate", ignore = true)
+    public abstract void updateEntityFromDto(ProductReqDto productReqDto, @MappingTarget Product product, Category category, Store store);
 
     @AfterMapping
     public void calculateDiscountedPrice(@MappingTarget Product product) {

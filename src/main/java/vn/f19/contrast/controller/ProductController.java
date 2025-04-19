@@ -90,6 +90,25 @@ public class ProductController {
             @RequestParam(defaultValue = "10") int size) {
         return ResponseEntity.ok(productService.getProductsByCategoryCode(categoryCode, page, size));
     }
+    
+    @GetMapping("/store/{storeId}")
+    @Operation(summary = "Lấy sản phẩm theo cửa hàng", description = "Lấy danh sách sản phẩm theo mã cửa hàng có phân trang")
+    public ResponseEntity<ResponseDto> getProductsByStore(
+            @PathVariable Long storeId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(productService.getProductsByStoreId(storeId, page, size));
+    }
+    
+    @GetMapping("/store/{storeId}/category/{categoryCode}")
+    @Operation(summary = "Lấy sản phẩm theo cửa hàng và danh mục", description = "Lấy danh sách sản phẩm theo mã cửa hàng và mã danh mục có phân trang")
+    public ResponseEntity<ResponseDto> getProductsByStoreAndCategory(
+            @PathVariable Long storeId,
+            @PathVariable String categoryCode,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(productService.getProductsByCategoryCodeAndStoreId(categoryCode, storeId, page, size));
+    }
 
     @GetMapping("/discounted")
     @Operation(summary = "Lấy sản phẩm đang giảm giá", description = "Lấy danh sách sản phẩm đang có khuyến mãi giảm giá có phân trang")
@@ -98,11 +117,26 @@ public class ProductController {
             @RequestParam(defaultValue = "10") int size) {
         return ResponseEntity.ok(productService.getDiscountedProducts(page, size));
     }
+    
+    @GetMapping("/store/{storeId}/discounted")
+    @Operation(summary = "Lấy sản phẩm đang giảm giá theo cửa hàng", description = "Lấy danh sách sản phẩm đang có khuyến mãi giảm giá theo mã cửa hàng có phân trang")
+    public ResponseEntity<ResponseDto> getDiscountedProductsByStore(
+            @PathVariable Long storeId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(productService.getDiscountedProductsByStoreId(storeId, page, size));
+    }
 
     @GetMapping("/new-arrivals")
     @Operation(summary = "Lấy sản phẩm mới", description = "Lấy danh sách sản phẩm mới nhất")
     public ResponseEntity<ResponseDto> getNewArrivals() {
         return ResponseEntity.ok(productService.getNewArrivals());
+    }
+    
+    @GetMapping("/store/{storeId}/new-arrivals")
+    @Operation(summary = "Lấy sản phẩm mới theo cửa hàng", description = "Lấy danh sách sản phẩm mới nhất theo mã cửa hàng")
+    public ResponseEntity<ResponseDto> getNewArrivalsByStore(@PathVariable Long storeId) {
+        return ResponseEntity.ok(productService.getNewArrivalsByStoreId(storeId));
     }
 
     @GetMapping("/search")
@@ -112,6 +146,16 @@ public class ProductController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         return ResponseEntity.ok(productService.searchProducts(keyword, page, size));
+    }
+    
+    @GetMapping("/store/{storeId}/search")
+    @Operation(summary = "Tìm kiếm sản phẩm theo cửa hàng", description = "Tìm kiếm sản phẩm theo từ khóa trong một cửa hàng cụ thể")
+    public ResponseEntity<ResponseDto> searchProductsByStore(
+            @PathVariable Long storeId,
+            @RequestParam String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(productService.searchProductsByStoreId(keyword, storeId, page, size));
     }
 
     @DeleteMapping("/{id}")

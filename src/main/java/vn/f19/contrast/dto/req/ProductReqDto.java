@@ -36,6 +36,9 @@ public class ProductReqDto {
     @Schema(description = "Danh mục sản phẩm", example = "TEA", required = true, allowableValues = {"TEA", "COFFEE", "MILK_TEA", "FRUIT_TEA", "SMOOTHIE"})
     private String category;
     
+    @Schema(description = "ID của cửa hàng mà sản phẩm thuộc về", example = "1")
+    private Long storeId;
+    
     @Schema(description = "Đánh dấu sản phẩm có đang giảm giá không", example = "false", defaultValue = "false")
     private Boolean isDiscounted = false;
     

@@ -17,10 +17,12 @@ import vn.f19.contrast.dto.res.ProductResDto;
 import vn.f19.contrast.dto.res.ResponseDto;
 import vn.f19.contrast.entity.Category;
 import vn.f19.contrast.entity.Product;
+import vn.f19.contrast.entity.Store;
 import vn.f19.contrast.exception.BadRequestException;
 import vn.f19.contrast.exception.ResourceNotFoundException;
 import vn.f19.contrast.mapper.ProductMapper;
 import vn.f19.contrast.repository.ProductRepository;
+import vn.f19.contrast.repository.StoreRepository;
 import vn.f19.contrast.service.AuditService;
 import vn.f19.contrast.service.CategoryService;
 import vn.f19.contrast.service.ProductService;
@@ -40,6 +42,7 @@ public class ProductServiceImpl implements ProductService {
 
     private final ProductRepository productRepository;
     private final CategoryService categoryService;
+    private final StoreRepository storeRepository;
     private final AuditService auditService;
     private final ProductMapper productMapper;
     private final MinioUtils minioUtils;
@@ -52,9 +55,16 @@ public class ProductServiceImpl implements ProductService {
     public ResponseDto createProduct(ProductReqDto productReqDto) {
         // Find category by code
         Category category = categoryService.findCategoryByCode(productReqDto.getCategory());
+        
+        // Find store by ID
+        Store store = null;
+        if (productReqDto.getStoreId() != null) {
+            store = storeRepository.findById(productReqDto.getStoreId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + productReqDto.getStoreId()));
+        }
 
         // Create product entity using mapper
-        Product product = productMapper.createEntityFromDto(productReqDto, category);
+        Product product = productMapper.createEntityFromDto(productReqDto, category, store);
         
         // Set audit information
         auditService.setCreationAudit(product);
@@ -93,8 +103,17 @@ public class ProductServiceImpl implements ProductService {
         // Find category by code
         Category category = categoryService.findCategoryByCode(productReqDto.getCategory());
         
+        // Find store by ID
+        Store store = null;
+        if (productReqDto.getStoreId() != null) {
+            store = storeRepository.findById(productReqDto.getStoreId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + productReqDto.getStoreId()));
+        } else if (product.getStore() != null) {
+            store = product.getStore();
+        }
+        
         // Update product fields using mapper
-        productMapper.updateEntityFromDto(productReqDto, product, category);
+        productMapper.updateEntityFromDto(productReqDto, product, category, store);
         
         // Set audit information
         auditService.setUpdateAudit(product);
@@ -184,6 +203,49 @@ public class ProductServiceImpl implements ProductService {
         Category category = categoryService.findCategoryByCode(categoryCode);
         return getProductsByCategory(category, page, size);
     }
+    
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto getProductsByStore(Store store, int page, int size) {
+        PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdDate").descending());
+        Page<Product> productPage = productRepository.findByStore(store, pageRequest);
+        
+        List<ProductResDto> productResDtos = productPage.getContent().stream()
+                .map(productMapper::toDto)
+                .collect(Collectors.toList());
+        
+        return new ResponseDto(new GridResDto(productPage.getTotalElements(), productResDtos));
+    }
+    
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto getProductsByStoreId(Long storeId, int page, int size) {
+        Store store = storeRepository.findById(storeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + storeId));
+        return getProductsByStore(store, page, size);
+    }
+    
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto getProductsByCategoryAndStore(Category category, Store store, int page, int size) {
+        PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdDate").descending());
+        Page<Product> productPage = productRepository.findByCategoryAndStore(category, store, pageRequest);
+        
+        List<ProductResDto> productResDtos = productPage.getContent().stream()
+                .map(productMapper::toDto)
+                .collect(Collectors.toList());
+        
+        return new ResponseDto(new GridResDto(productPage.getTotalElements(), productResDtos));
+    }
+    
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto getProductsByCategoryCodeAndStoreId(String categoryCode, Long storeId, int page, int size) {
+        Category category = categoryService.findCategoryByCode(categoryCode);
+        Store store = storeRepository.findById(storeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + storeId));
+        return getProductsByCategoryAndStore(category, store, page, size);
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -197,16 +259,58 @@ public class ProductServiceImpl implements ProductService {
         
         return new ResponseDto(new GridResDto(productPage.getTotalElements(), productResDtos));
     }
+    
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto getDiscountedProductsByStore(Store store, int page, int size) {
+        PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdDate").descending());
+        Page<Product> productPage = productRepository.findByIsDiscountedAndStore(true, store, pageRequest);
+        
+        List<ProductResDto> productResDtos = productPage.getContent().stream()
+                .map(productMapper::toDto)
+                .collect(Collectors.toList());
+        
+        return new ResponseDto(new GridResDto(productPage.getTotalElements(), productResDtos));
+    }
+    
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto getDiscountedProductsByStoreId(Long storeId, int page, int size) {
+        Store store = storeRepository.findById(storeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + storeId));
+        return getDiscountedProductsByStore(store, page, size);
+    }
 
     @Override
     @Transactional(readOnly = true)
     public ResponseDto getNewArrivals() {
         List<Product> products = productRepository.findTop10ByOrderByCreatedDateDesc();
+        
         List<ProductResDto> productResDtos = products.stream()
                 .map(productMapper::toDto)
                 .collect(Collectors.toList());
-                
+        
         return new ResponseDto(new GridResDto(productResDtos.size(), productResDtos));
+    }
+    
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto getNewArrivalsByStore(Store store) {
+        List<Product> products = productRepository.findTop10ByStoreOrderByCreatedDateDesc(store);
+        
+        List<ProductResDto> productResDtos = products.stream()
+                .map(productMapper::toDto)
+                .collect(Collectors.toList());
+        
+        return new ResponseDto(new GridResDto(productResDtos.size(), productResDtos));
+    }
+    
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto getNewArrivalsByStoreId(Long storeId) {
+        Store store = storeRepository.findById(storeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + storeId));
+        return getNewArrivalsByStore(store);
     }
 
     @Override
@@ -221,25 +325,49 @@ public class ProductServiceImpl implements ProductService {
         
         return new ResponseDto(new GridResDto(productPage.getTotalElements(), productResDtos));
     }
+    
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto searchProductsByStore(String keyword, Store store, int page, int size) {
+        PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdDate").descending());
+        Page<Product> productPage = productRepository.findByNameContainingIgnoreCaseAndStore(keyword, store, pageRequest);
+        
+        List<ProductResDto> productResDtos = productPage.getContent().stream()
+                .map(productMapper::toDto)
+                .collect(Collectors.toList());
+        
+        return new ResponseDto(new GridResDto(productPage.getTotalElements(), productResDtos));
+    }
+    
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto searchProductsByStoreId(String keyword, Long storeId, int page, int size) {
+        Store store = storeRepository.findById(storeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + storeId));
+        return searchProductsByStore(keyword, store, page, size);
+    }
 
     @Override
     @Transactional
     public ResponseDto deleteProduct(Long id) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
-                
-        // Delete product image if exists
-        String imageUrl = product.getImageUrl();
-        if (imageUrl != null && !imageUrl.isEmpty()) {
-            try {
-                minioUtils.removeFile(bucketName, imageUrl);
-            } catch (Exception e) {
-                log.error("Error deleting product image: {}", e.getMessage());
-            }
-        }
         
-        productRepository.deleteById(id);
-        return new ResponseDto("Xóa sản phẩm thành công");
+        try {
+            // Try to delete the product image if exists
+            if (product.getImageUrl() != null && !product.getImageUrl().isEmpty()) {
+                try {
+                    minioUtils.removeFile(bucketName, product.getImageUrl());
+                } catch (Exception e) {
+                    log.error("Error deleting product image: {}", e.getMessage());
+                }
+            }
+            
+            productRepository.delete(product);
+            return new ResponseDto("Xóa sản phẩm thành công");
+        } catch (Exception e) {
+            throw new BadRequestException("Không thể xóa sản phẩm: " + e.getMessage());
+        }
     }
 
     @Override
@@ -253,8 +381,8 @@ public class ProductServiceImpl implements ProductService {
         // Set audit information
         auditService.setUpdateAudit(product);
         
-        productRepository.save(product);
-        return new ResponseDto("Cập nhật trạng thái sản phẩm thành công");
+        Product updatedProduct = productRepository.save(product);
+        return new ResponseDto(productMapper.toDto(updatedProduct));
     }
 
     @Override
@@ -263,68 +391,70 @@ public class ProductServiceImpl implements ProductService {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
         
-        product.setIsDiscounted(isDiscounted);
-        product.setDiscountPercentage(discountPercentage);
+        // Validate discount percentage
+        if (isDiscounted && (discountPercentage <= 0 || discountPercentage > 100)) {
+            throw new BadRequestException("Phần trăm giảm giá phải nằm trong khoảng từ 1 đến 100");
+        }
         
-        // Calculate discounted price if applicable
-        if (isDiscounted && discountPercentage > 0) {
-            productMapper.calculateDiscountedPrice(product);
+        product.setIsDiscounted(isDiscounted);
+        
+        if (isDiscounted) {
+            product.setDiscountPercentage(discountPercentage);
+            
+            // Calculate discounted price
+            BigDecimal discountAmount = product.getPrice()
+                    .multiply(BigDecimal.valueOf(discountPercentage))
+                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+            product.setDiscountedPrice(product.getPrice().subtract(discountAmount));
         } else {
+            product.setDiscountPercentage(0);
             product.setDiscountedPrice(null);
         }
         
         // Set audit information
         auditService.setUpdateAudit(product);
         
-        productRepository.save(product);
-        return new ResponseDto("Cập nhật giảm giá sản phẩm thành công");
+        Product updatedProduct = productRepository.save(product);
+        return new ResponseDto(productMapper.toDto(updatedProduct));
     }
     
-    // Helper methods
-    
-    /**
-     * Parse JSON string into ProductReqDto
-     */
     private ProductReqDto parseProductData(String productData) {
-        JSONObject jsonObject = new JSONObject(productData);
-        ProductReqDto productReqDto = new ProductReqDto();
-        
-        productReqDto.setName(jsonObject.getString("name"));
-        productReqDto.setDescription(jsonObject.optString("description", null));
-        productReqDto.setPrice(jsonObject.getBigDecimal("price"));
-        productReqDto.setCategory(jsonObject.getString("category"));
-        
-        if (jsonObject.has("isDiscounted")) {
-            productReqDto.setIsDiscounted(jsonObject.getBoolean("isDiscounted"));
+        try {
+            JSONObject jsonObject = new JSONObject(productData);
+            
+            ProductReqDto productReqDto = new ProductReqDto();
+            if (jsonObject.has("name")) productReqDto.setName(jsonObject.getString("name"));
+            if (jsonObject.has("description")) productReqDto.setDescription(jsonObject.getString("description"));
+            if (jsonObject.has("price")) productReqDto.setPrice(new BigDecimal(jsonObject.getString("price")));
+            if (jsonObject.has("category")) productReqDto.setCategory(jsonObject.getString("category"));
+            if (jsonObject.has("storeId")) productReqDto.setStoreId(jsonObject.getLong("storeId"));
+            if (jsonObject.has("isDiscounted")) productReqDto.setIsDiscounted(jsonObject.getBoolean("isDiscounted"));
+            if (jsonObject.has("discountPercentage")) productReqDto.setDiscountPercentage(jsonObject.getInt("discountPercentage"));
+            if (jsonObject.has("isAvailable")) productReqDto.setIsAvailable(jsonObject.getBoolean("isAvailable"));
+            if (jsonObject.has("quantity")) productReqDto.setQuantity(jsonObject.getInt("quantity"));
+            if (jsonObject.has("imageUrl")) productReqDto.setImageUrl(jsonObject.getString("imageUrl"));
+            
+            return productReqDto;
+        } catch (Exception e) {
+            log.error("Error parsing product data: ", e);
+            throw new BadRequestException("Dữ liệu không hợp lệ: " + e.getMessage());
         }
-        
-        if (jsonObject.has("discountPercentage")) {
-            productReqDto.setDiscountPercentage(jsonObject.getInt("discountPercentage"));
-        }
-        
-        if (jsonObject.has("isAvailable")) {
-            productReqDto.setIsAvailable(jsonObject.getBoolean("isAvailable"));
-        }
-        
-        if (jsonObject.has("quantity")) {
-            productReqDto.setQuantity(jsonObject.getInt("quantity"));
-        }
-        
-        return productReqDto;
     }
     
-    /**
-     * Upload product image to MinIO and return the image path
-     */
     private String uploadProductImage(MultipartFile image) {
-        if (image == null || image.isEmpty()) {
-            return null;
+        try {
+            // Generate unique filename
+            String originalFilename = image.getOriginalFilename();
+            String extension = originalFilename != null ? originalFilename.substring(originalFilename.lastIndexOf(".")) : ".jpg";
+            String filename = "products/" + UUID.randomUUID().toString() + extension;
+            
+            // Upload file to Minio
+            minioUtils.uploadFile(bucketName, image, filename, image.getContentType());
+            
+            return filename;
+        } catch (Exception e) {
+            log.error("Error uploading product image: ", e);
+            throw new BadRequestException("Không thể tải lên hình ảnh: " + e.getMessage());
         }
-        
-        String filename = UUID.randomUUID().toString() + "_" + image.getOriginalFilename();
-        String imagePath = "products/" + filename;
-        
-        minioUtils.uploadFile(bucketName, image, imagePath, image.getContentType());
-        return imagePath;
     }
 } 
