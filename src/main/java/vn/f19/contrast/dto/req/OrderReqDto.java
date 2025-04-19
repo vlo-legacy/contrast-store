@@ -18,10 +18,6 @@ import java.util.List;
 @Schema(description = "Thông tin yêu cầu đặt hàng")
 public class OrderReqDto {
 
-    @NotNull(message = "ID thành viên không được để trống")
-    @Schema(description = "ID của thành viên đặt hàng", example = "1", required = true)
-    private Long memberId;
-
     @NotBlank(message = "Họ tên không được để trống")
     @Schema(description = "Họ tên khách hàng", example = "Nguyễn Văn A", required = true)
     private String customerName;

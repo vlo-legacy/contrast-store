@@ -9,13 +9,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.f19.contrast.dto.req.OrderItemReqDto;
 import vn.f19.contrast.dto.req.OrderReqDto;
+import vn.f19.contrast.dto.res.GridResDto;
 import vn.f19.contrast.dto.res.OrderItemResDto;
 import vn.f19.contrast.dto.res.OrderResDto;
-import vn.f19.contrast.dto.res.ProductOptionResDto;
+import vn.f19.contrast.dto.res.ResponseDto;
 import vn.f19.contrast.entity.*;
 import vn.f19.contrast.exception.ResourceNotFoundException;
 import vn.f19.contrast.mapper.OrderMapper;
 import vn.f19.contrast.repository.*;
+import vn.f19.contrast.service.IAuthenticationFacade;
 import vn.f19.contrast.service.OrderService;
 
 import java.math.BigDecimal;
@@ -34,12 +36,15 @@ public class OrderServiceImpl implements OrderService {
     private final ProductRepository productRepository;
     private final ProductOptionRepository productOptionRepository;
     private final OrderMapper orderMapper;
+    private final IAuthenticationFacade authenticationFacade;
 
     @Override
     @Transactional
-    public OrderResDto createOrder(OrderReqDto orderReqDto) {
-        Member member = memberRepository.findById(orderReqDto.getMemberId())
-                .orElseThrow(() -> new ResourceNotFoundException("Member not found with id: " + orderReqDto.getMemberId()));
+    public ResponseDto createOrder(OrderReqDto orderReqDto) {
+        String userId = authenticationFacade.getCurrentUser().getId();
+        // Find member by userId
+        Member member = memberRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
         
         // Create order
         Order order = new Order();
@@ -100,90 +105,95 @@ public class OrderServiceImpl implements OrderService {
         // Save order
         Order savedOrder = orderRepository.save(order);
         
-        return orderMapper.toDto(savedOrder);
+        return new ResponseDto(orderMapper.toDto(savedOrder));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public OrderResDto getOrderById(Long id) {
+    public ResponseDto getOrderById(Long id) {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
-        return orderMapper.toDto(order);
+        return new ResponseDto(orderMapper.toDto(order));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public OrderResDto getOrderByOrderNumber(String orderNumber) {
+    public ResponseDto getOrderByOrderNumber(String orderNumber) {
         Order order = orderRepository.findByOrderNumber(orderNumber)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with order number: " + orderNumber));
-        return orderMapper.toDto(order);
+        return new ResponseDto(orderMapper.toDto(order));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Page<OrderResDto> getOrdersByMemberId(Long memberId, int page, int size) {
-        // Verify member exists
-        if (!memberRepository.existsById(memberId)) {
-            throw new ResourceNotFoundException("Member not found with id: " + memberId);
-        }
+    public ResponseDto getUserOrders(int page, int size) {
+        String userId = authenticationFacade.getCurrentUser().getId();
+        // Find member by userId
+        Member member = memberRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
         
         PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdDate").descending());
-        Page<Order> orderPage = orderRepository.findByMemberId(memberId, pageRequest);
+        Page<Order> orderPage = orderRepository.findByMemberId(member.getId(), pageRequest);
         
-        return orderMapper.toPageDto(orderPage);
+        List<OrderResDto> orderResDtos = orderMapper.toDtoList(orderPage.getContent());
+        return new ResponseDto(new GridResDto(orderPage.getTotalElements(), orderResDtos));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<OrderResDto> getOrdersByStatus(String status) {
+    public ResponseDto getOrdersByStatus(String status) {
         List<Order> orders = orderRepository.findByStatus(status);
-        return orderMapper.toDtoList(orders);
+        List<OrderResDto> orderResDtos = orderMapper.toDtoList(orders);
+        return new ResponseDto(new GridResDto(orderResDtos.size(), orderResDtos));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<OrderResDto> getOrdersByMemberIdAndStatus(Long memberId, String status) {
-        // Verify member exists
-        if (!memberRepository.existsById(memberId)) {
-            throw new ResourceNotFoundException("Member not found with id: " + memberId);
-        }
+    public ResponseDto getUserOrdersByStatus(String status) {
+        String userId = authenticationFacade.getCurrentUser().getId();
+        // Find member by userId
+        Member member = memberRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
         
-        List<Order> orders = orderRepository.findByMemberIdAndStatus(memberId, status);
-        return orderMapper.toDtoList(orders);
+        List<Order> orders = orderRepository.findByMemberIdAndStatus(member.getId(), status);
+        List<OrderResDto> orderResDtos = orderMapper.toDtoList(orders);
+        return new ResponseDto(new GridResDto(orderResDtos.size(), orderResDtos));
     }
 
     @Override
     @Transactional
-    public OrderResDto updateOrderStatus(Long id, String status) {
+    public ResponseDto updateOrderStatus(Long id, String status) {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
         
         order.setStatus(status);
         Order updatedOrder = orderRepository.save(order);
         
-        return orderMapper.toDto(updatedOrder);
+        return new ResponseDto(orderMapper.toDto(updatedOrder));
     }
 
     @Override
     @Transactional
-    public OrderResDto updatePaymentStatus(Long id, String paymentStatus) {
+    public ResponseDto updatePaymentStatus(Long id, String paymentStatus) {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
         
         order.setPaymentStatus(paymentStatus);
         Order updatedOrder = orderRepository.save(order);
         
-        return orderMapper.toDto(updatedOrder);
+        return new ResponseDto(orderMapper.toDto(updatedOrder));
     }
 
     @Override
     @Transactional
-    public void cancelOrder(Long id) {
+    public ResponseDto cancelOrder(Long id) {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
         
         order.setStatus("CANCELLED");
         orderRepository.save(order);
+        
+        return new ResponseDto("Đơn hàng đã được hủy thành công");
     }
     
     // Helper methods

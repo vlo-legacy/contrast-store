@@ -2,11 +2,12 @@ package vn.f19.contrast.service;
 
 import vn.f19.contrast.dto.req.CartItemReqDto;
 import vn.f19.contrast.dto.res.CartResDto;
+import vn.f19.contrast.dto.res.ResponseDto;
 
 public interface CartService {
-    CartResDto getCartByMemberId(Long memberId);
-    CartResDto addItemToCart(Long memberId, CartItemReqDto cartItemReqDto);
-    CartResDto updateCartItem(Long memberId, Long itemId, CartItemReqDto cartItemReqDto);
-    CartResDto removeItemFromCart(Long memberId, Long itemId);
-    void clearCart(Long memberId);
+    ResponseDto getCart();
+    ResponseDto addItemToCart(CartItemReqDto cartItemReqDto);
+    ResponseDto updateCartItem(Long itemId, CartItemReqDto cartItemReqDto);
+    ResponseDto removeItemFromCart(Long itemId);
+    ResponseDto clearCart();
 } 

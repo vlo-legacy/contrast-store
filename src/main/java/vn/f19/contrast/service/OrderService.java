@@ -3,17 +3,18 @@ package vn.f19.contrast.service;
 import org.springframework.data.domain.Page;
 import vn.f19.contrast.dto.req.OrderReqDto;
 import vn.f19.contrast.dto.res.OrderResDto;
+import vn.f19.contrast.dto.res.ResponseDto;
 
 import java.util.List;
 
 public interface OrderService {
-    OrderResDto createOrder(OrderReqDto orderReqDto);
-    OrderResDto getOrderById(Long id);
-    OrderResDto getOrderByOrderNumber(String orderNumber);
-    Page<OrderResDto> getOrdersByMemberId(Long memberId, int page, int size);
-    List<OrderResDto> getOrdersByStatus(String status);
-    List<OrderResDto> getOrdersByMemberIdAndStatus(Long memberId, String status);
-    OrderResDto updateOrderStatus(Long id, String status);
-    OrderResDto updatePaymentStatus(Long id, String paymentStatus);
-    void cancelOrder(Long id);
+    ResponseDto createOrder(OrderReqDto orderReqDto);
+    ResponseDto getOrderById(Long id);
+    ResponseDto getOrderByOrderNumber(String orderNumber);
+    ResponseDto getUserOrders(int page, int size);
+    ResponseDto getOrdersByStatus(String status);
+    ResponseDto getUserOrdersByStatus(String status);
+    ResponseDto updateOrderStatus(Long id, String status);
+    ResponseDto updatePaymentStatus(Long id, String paymentStatus);
+    ResponseDto cancelOrder(Long id);
 } 

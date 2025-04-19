@@ -7,11 +7,13 @@ import vn.f19.contrast.dto.req.CartItemReqDto;
 import vn.f19.contrast.dto.res.CartItemResDto;
 import vn.f19.contrast.dto.res.CartResDto;
 import vn.f19.contrast.dto.res.ProductOptionResDto;
+import vn.f19.contrast.dto.res.ResponseDto;
 import vn.f19.contrast.entity.*;
 import vn.f19.contrast.exception.ResourceNotFoundException;
 import vn.f19.contrast.mapper.CartMapper;
 import vn.f19.contrast.repository.*;
 import vn.f19.contrast.service.CartService;
+import vn.f19.contrast.service.IAuthenticationFacade;
 import vn.f19.contrast.mapper.ProductOptionMapper;
 
 import java.math.BigDecimal;
@@ -29,37 +31,38 @@ public class CartServiceImpl implements CartService {
     private final ProductOptionRepository productOptionRepository;
     private final ProductOptionMapper productOptionMapper;
     private final CartMapper cartMapper;
+    private final IAuthenticationFacade authenticationFacade;
 
     @Override
     @Transactional(readOnly = true)
-    public CartResDto getCartByMemberId(Long memberId) {
-        // Verify member exists
-        if (!memberRepository.existsById(memberId)) {
-            throw new ResourceNotFoundException("Member not found with id: " + memberId);
-        }
+    public ResponseDto getCart() {
+        String userId = authenticationFacade.getCurrentUser().getId();
+        // Find member by userId
+        Member member = memberRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
         
         // Get cart or create new one if not exists
-        Cart cart = cartRepository.findByMemberId(memberId)
-                .orElseGet(() -> createNewCart(memberId));
+        Cart cart = cartRepository.findByMemberId(member.getId())
+                .orElseGet(() -> createNewCart(member.getId()));
         
-        return cartMapper.toDto(cart);
+        return new ResponseDto(cartMapper.toDto(cart));
     }
 
     @Override
     @Transactional
-    public CartResDto addItemToCart(Long memberId, CartItemReqDto cartItemReqDto) {
-        // Verify member exists
-        if (!memberRepository.existsById(memberId)) {
-            throw new ResourceNotFoundException("Member not found with id: " + memberId);
-        }
+    public ResponseDto addItemToCart(CartItemReqDto cartItemReqDto) {
+        String userId = authenticationFacade.getCurrentUser().getId();
+        // Find member by userId
+        Member member = memberRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
         
         // Verify product exists
         Product product = productRepository.findById(cartItemReqDto.getProductId())
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + cartItemReqDto.getProductId()));
         
         // Get cart or create new one if not exists
-        Cart cart = cartRepository.findByMemberId(memberId)
-                .orElseGet(() -> createNewCart(memberId));
+        Cart cart = cartRepository.findByMemberId(member.getId())
+                .orElseGet(() -> createNewCart(member.getId()));
         
         // Check if item already exists in cart
         CartItem cartItem = cartItemRepository.findByCartIdAndProductId(cart.getId(), product.getId())
@@ -108,20 +111,20 @@ public class CartServiceImpl implements CartService {
         cart.updateTotalAmount();
         Cart savedCart = cartRepository.save(cart);
         
-        return cartMapper.toDto(savedCart);
+        return new ResponseDto(cartMapper.toDto(savedCart));
     }
 
     @Override
     @Transactional
-    public CartResDto updateCartItem(Long memberId, Long itemId, CartItemReqDto cartItemReqDto) {
-        // Verify member exists
-        if (!memberRepository.existsById(memberId)) {
-            throw new ResourceNotFoundException("Member not found with id: " + memberId);
-        }
+    public ResponseDto updateCartItem(Long itemId, CartItemReqDto cartItemReqDto) {
+        String userId = authenticationFacade.getCurrentUser().getId();
+        // Find member by userId
+        Member member = memberRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
         
         // Get cart
-        Cart cart = cartRepository.findByMemberId(memberId)
-                .orElseThrow(() -> new ResourceNotFoundException("Cart not found for member with id: " + memberId));
+        Cart cart = cartRepository.findByMemberId(member.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Cart not found for member with id: " + member.getId()));
         
         // Find cart item
         CartItem cartItem = cart.getItems().stream()
@@ -169,20 +172,20 @@ public class CartServiceImpl implements CartService {
         cart.updateTotalAmount();
         Cart savedCart = cartRepository.save(cart);
         
-        return cartMapper.toDto(savedCart);
+        return new ResponseDto(cartMapper.toDto(savedCart));
     }
 
     @Override
     @Transactional
-    public CartResDto removeItemFromCart(Long memberId, Long itemId) {
-        // Verify member exists
-        if (!memberRepository.existsById(memberId)) {
-            throw new ResourceNotFoundException("Member not found with id: " + memberId);
-        }
+    public ResponseDto removeItemFromCart(Long itemId) {
+        String userId = authenticationFacade.getCurrentUser().getId();
+        // Find member by userId
+        Member member = memberRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
         
         // Get cart
-        Cart cart = cartRepository.findByMemberId(memberId)
-                .orElseThrow(() -> new ResourceNotFoundException("Cart not found for member with id: " + memberId));
+        Cart cart = cartRepository.findByMemberId(member.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Cart not found for member with id: " + member.getId()));
         
         // Find cart item
         CartItem cartItem = cart.getItems().stream()
@@ -196,30 +199,32 @@ public class CartServiceImpl implements CartService {
         // Save cart and update total
         Cart savedCart = cartRepository.save(cart);
         
-        return cartMapper.toDto(savedCart);
+        return new ResponseDto(cartMapper.toDto(savedCart));
     }
 
     @Override
     @Transactional
-    public void clearCart(Long memberId) {
-        // Verify member exists
-        if (!memberRepository.existsById(memberId)) {
-            throw new ResourceNotFoundException("Member not found with id: " + memberId);
-        }
+    public ResponseDto clearCart() {
+        String userId = authenticationFacade.getCurrentUser().getId();
+        // Find member by userId
+        Member member = memberRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
         
         // Get cart
-        Cart cart = cartRepository.findByMemberId(memberId)
-                .orElseThrow(() -> new ResourceNotFoundException("Cart not found for member with id: " + memberId));
+        Cart cart = cartRepository.findByMemberId(member.getId())
+                .orElse(null);
         
-        // Clear items
-        cart.getItems().clear();
-        cart.setTotalAmount(BigDecimal.ZERO);
+        // If cart exists, clear it
+        if (cart != null) {
+            cart.getItems().clear();
+            cart.setTotalAmount(BigDecimal.ZERO);
+            cartRepository.save(cart);
+        }
         
-        // Save cart
-        cartRepository.save(cart);
+        return new ResponseDto("Giỏ hàng đã được xóa thành công");
     }
-    
-    // Helper methods
+
+    // Helper method to create a new cart for a member
     private Cart createNewCart(Long memberId) {
         Member member = memberRepository.findById(memberId)
                 .orElseThrow(() -> new ResourceNotFoundException("Member not found with id: " + memberId));
