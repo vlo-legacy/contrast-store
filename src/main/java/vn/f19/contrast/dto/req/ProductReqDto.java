@@ -1,0 +1,50 @@
+package vn.f19.contrast.dto.req;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.math.BigDecimal;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Schema(description = "Thông tin yêu cầu tạo hoặc cập nhật sản phẩm")
+public class ProductReqDto {
+    
+    @NotBlank(message = "Tên sản phẩm không được để trống")
+    @Schema(description = "Tên sản phẩm", example = "Trà Nhãn Hoa Mộc Tê", required = true)
+    private String name;
+    
+    @Schema(description = "Mô tả chi tiết về sản phẩm", example = "Trà nhãn kết hợp với hoa mộc tê tạo nên hương vị thơm ngon đặc trưng")
+    private String description;
+    
+    @NotNull(message = "Giá sản phẩm không được để trống")
+    @Positive(message = "Giá sản phẩm phải là số dương")
+    @Schema(description = "Giá gốc của sản phẩm (VNĐ)", example = "59000", required = true)
+    private BigDecimal price;
+    
+    @NotBlank(message = "URL hình ảnh không được để trống")
+    @Schema(description = "URL hình ảnh của sản phẩm", example = "https://contrast.vn/images/products/tra-nhan.jpg", required = true)
+    private String imageUrl;
+    
+    @NotBlank(message = "Danh mục sản phẩm không được để trống")
+    @Schema(description = "Danh mục sản phẩm", example = "TEA", required = true, allowableValues = {"TEA", "COFFEE", "MILK_TEA", "FRUIT_TEA", "SMOOTHIE"})
+    private String category;
+    
+    @Schema(description = "Đánh dấu sản phẩm có đang giảm giá không", example = "false", defaultValue = "false")
+    private Boolean isDiscounted = false;
+    
+    @Schema(description = "Phần trăm giảm giá (0-100)", example = "20", defaultValue = "0")
+    private Integer discountPercentage = 0;
+    
+    @Schema(description = "Đánh dấu sản phẩm có sẵn để bán không", example = "true", defaultValue = "true")
+    private Boolean isAvailable = true;
+    
+    @Schema(description = "Số lượng sản phẩm trong kho", example = "100")
+    private Integer quantity;
+} 

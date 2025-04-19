@@ -1,0 +1,233 @@
+package vn.f19.contrast.service.impl;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.f19.contrast.dto.req.CartItemReqDto;
+import vn.f19.contrast.dto.res.CartItemResDto;
+import vn.f19.contrast.dto.res.CartResDto;
+import vn.f19.contrast.dto.res.ProductOptionResDto;
+import vn.f19.contrast.entity.*;
+import vn.f19.contrast.exception.ResourceNotFoundException;
+import vn.f19.contrast.mapper.CartMapper;
+import vn.f19.contrast.repository.*;
+import vn.f19.contrast.service.CartService;
+import vn.f19.contrast.mapper.ProductOptionMapper;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class CartServiceImpl implements CartService {
+
+    private final CartRepository cartRepository;
+    private final CartItemRepository cartItemRepository;
+    private final MemberRepository memberRepository;
+    private final ProductRepository productRepository;
+    private final ProductOptionRepository productOptionRepository;
+    private final ProductOptionMapper productOptionMapper;
+    private final CartMapper cartMapper;
+
+    @Override
+    @Transactional(readOnly = true)
+    public CartResDto getCartByMemberId(Long memberId) {
+        // Verify member exists
+        if (!memberRepository.existsById(memberId)) {
+            throw new ResourceNotFoundException("Member not found with id: " + memberId);
+        }
+        
+        // Get cart or create new one if not exists
+        Cart cart = cartRepository.findByMemberId(memberId)
+                .orElseGet(() -> createNewCart(memberId));
+        
+        return cartMapper.toDto(cart);
+    }
+
+    @Override
+    @Transactional
+    public CartResDto addItemToCart(Long memberId, CartItemReqDto cartItemReqDto) {
+        // Verify member exists
+        if (!memberRepository.existsById(memberId)) {
+            throw new ResourceNotFoundException("Member not found with id: " + memberId);
+        }
+        
+        // Verify product exists
+        Product product = productRepository.findById(cartItemReqDto.getProductId())
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + cartItemReqDto.getProductId()));
+        
+        // Get cart or create new one if not exists
+        Cart cart = cartRepository.findByMemberId(memberId)
+                .orElseGet(() -> createNewCart(memberId));
+        
+        // Check if item already exists in cart
+        CartItem cartItem = cartItemRepository.findByCartIdAndProductId(cart.getId(), product.getId())
+                .orElseGet(() -> {
+                    CartItem newItem = new CartItem();
+                    newItem.setCart(cart);
+                    newItem.setProduct(product);
+                    return newItem;
+                });
+        
+        // Update item fields
+        cartItem.setQuantity(cartItemReqDto.getQuantity());
+        
+        // Get product price (applying discount if applicable)
+        BigDecimal unitPrice = Boolean.TRUE.equals(product.getIsDiscounted()) && product.getDiscountedPrice() != null
+                ? product.getDiscountedPrice()
+                : product.getPrice();
+        
+        cartItem.setUnitPrice(unitPrice);
+        cartItem.setSpecialInstructions(cartItemReqDto.getSpecialInstructions());
+        
+        // Process selected options
+        BigDecimal optionsPrice = BigDecimal.ZERO;
+        if (cartItemReqDto.getSelectedOptions() != null && !cartItemReqDto.getSelectedOptions().isEmpty()) {
+            cartItem.setSelectedOptions(cartItemReqDto.getSelectedOptions());
+            
+            // Calculate additional price from options
+            for (Long optionId : cartItemReqDto.getSelectedOptions()) {
+                ProductOption option = productOptionRepository.findById(optionId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Product option not found with id: " + optionId));
+                
+                optionsPrice = optionsPrice.add(option.getAdditionalPrice());
+            }
+        }
+        
+        // Calculate total price for this item
+        BigDecimal itemTotal = unitPrice.add(optionsPrice).multiply(BigDecimal.valueOf(cartItemReqDto.getQuantity()));
+        cartItem.setTotalPrice(itemTotal);
+        
+        // Add to cart if new item
+        if (cartItem.getId() == null) {
+            cart.addItem(cartItem);
+        }
+        
+        // Save cart and update total
+        cart.updateTotalAmount();
+        Cart savedCart = cartRepository.save(cart);
+        
+        return cartMapper.toDto(savedCart);
+    }
+
+    @Override
+    @Transactional
+    public CartResDto updateCartItem(Long memberId, Long itemId, CartItemReqDto cartItemReqDto) {
+        // Verify member exists
+        if (!memberRepository.existsById(memberId)) {
+            throw new ResourceNotFoundException("Member not found with id: " + memberId);
+        }
+        
+        // Get cart
+        Cart cart = cartRepository.findByMemberId(memberId)
+                .orElseThrow(() -> new ResourceNotFoundException("Cart not found for member with id: " + memberId));
+        
+        // Find cart item
+        CartItem cartItem = cart.getItems().stream()
+                .filter(item -> item.getId().equals(itemId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Cart item not found with id: " + itemId));
+        
+        // Verify product exists
+        Product product = productRepository.findById(cartItemReqDto.getProductId())
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + cartItemReqDto.getProductId()));
+        
+        // Update item fields
+        cartItem.setProduct(product);
+        cartItem.setQuantity(cartItemReqDto.getQuantity());
+        
+        // Get product price (applying discount if applicable)
+        BigDecimal unitPrice = Boolean.TRUE.equals(product.getIsDiscounted()) && product.getDiscountedPrice() != null
+                ? product.getDiscountedPrice()
+                : product.getPrice();
+        
+        cartItem.setUnitPrice(unitPrice);
+        cartItem.setSpecialInstructions(cartItemReqDto.getSpecialInstructions());
+        
+        // Process selected options
+        BigDecimal optionsPrice = BigDecimal.ZERO;
+        if (cartItemReqDto.getSelectedOptions() != null && !cartItemReqDto.getSelectedOptions().isEmpty()) {
+            cartItem.setSelectedOptions(cartItemReqDto.getSelectedOptions());
+            
+            // Calculate additional price from options
+            for (Long optionId : cartItemReqDto.getSelectedOptions()) {
+                ProductOption option = productOptionRepository.findById(optionId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Product option not found with id: " + optionId));
+                
+                optionsPrice = optionsPrice.add(option.getAdditionalPrice());
+            }
+        } else {
+            cartItem.setSelectedOptions(new ArrayList<>());
+        }
+        
+        // Calculate total price for this item
+        BigDecimal itemTotal = unitPrice.add(optionsPrice).multiply(BigDecimal.valueOf(cartItemReqDto.getQuantity()));
+        cartItem.setTotalPrice(itemTotal);
+        
+        // Save cart and update total
+        cart.updateTotalAmount();
+        Cart savedCart = cartRepository.save(cart);
+        
+        return cartMapper.toDto(savedCart);
+    }
+
+    @Override
+    @Transactional
+    public CartResDto removeItemFromCart(Long memberId, Long itemId) {
+        // Verify member exists
+        if (!memberRepository.existsById(memberId)) {
+            throw new ResourceNotFoundException("Member not found with id: " + memberId);
+        }
+        
+        // Get cart
+        Cart cart = cartRepository.findByMemberId(memberId)
+                .orElseThrow(() -> new ResourceNotFoundException("Cart not found for member with id: " + memberId));
+        
+        // Find cart item
+        CartItem cartItem = cart.getItems().stream()
+                .filter(item -> item.getId().equals(itemId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Cart item not found with id: " + itemId));
+        
+        // Remove item from cart
+        cart.removeItem(cartItem);
+        
+        // Save cart and update total
+        Cart savedCart = cartRepository.save(cart);
+        
+        return cartMapper.toDto(savedCart);
+    }
+
+    @Override
+    @Transactional
+    public void clearCart(Long memberId) {
+        // Verify member exists
+        if (!memberRepository.existsById(memberId)) {
+            throw new ResourceNotFoundException("Member not found with id: " + memberId);
+        }
+        
+        // Get cart
+        Cart cart = cartRepository.findByMemberId(memberId)
+                .orElseThrow(() -> new ResourceNotFoundException("Cart not found for member with id: " + memberId));
+        
+        // Clear items
+        cart.getItems().clear();
+        cart.setTotalAmount(BigDecimal.ZERO);
+        
+        // Save cart
+        cartRepository.save(cart);
+    }
+    
+    // Helper methods
+    private Cart createNewCart(Long memberId) {
+        Member member = memberRepository.findById(memberId)
+                .orElseThrow(() -> new ResourceNotFoundException("Member not found with id: " + memberId));
+        
+        Cart cart = new Cart();
+        cart.setMember(member);
+        cart.setTotalAmount(BigDecimal.ZERO);
+        
+        return cartRepository.save(cart);
+    }
+} 

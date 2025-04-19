@@ -1,0 +1,34 @@
+server:
+  port: 8088
+spring:
+  datasource:
+    url: jdbc:postgresql://192.168.24.101:5432/contrast
+    username: postgres
+    password: Haha123
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://192.168.24.101:8081/realms/contrast
+  main:
+    allow-circular-references: true
+minio:
+  url: http://192.168.24.101:9000
+  accessKey: 600cMQlpE1fE98Ffrzik
+  secretKey: Adt3yLmaSgww76PCUVit1tIwKXRhfsMl8ct3sjGS
+  bucketName: contrast
+security:
+  authentication:
+    unsecure:
+      paths: /**
+  authorization:
+    url: http://192.168.24.101:8081/realms/gtcc/protocol/openid-connect/auth
+springdoc:
+  api-docs:
+    path: /api-docs

@@ -1,0 +1,96 @@
+package vn.f19.contrast.mapper;
+
+import org.mapstruct.*;
+import vn.f19.contrast.dto.req.ProductReqDto;
+import vn.f19.contrast.dto.res.ProductResDto;
+import vn.f19.contrast.entity.Category;
+import vn.f19.contrast.entity.Product;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.Date;
+import java.util.List;
+
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
+public interface ProductMapper {
+
+    @Mapping(target = "id", source = "id")
+    @Mapping(target = "name", source = "name")
+    @Mapping(target = "description", source = "description")
+    @Mapping(target = "price", source = "price")
+    @Mapping(target = "imageUrl", source = "imageUrl")
+    @Mapping(target = "category", source = "category.code")
+    @Mapping(target = "isDiscounted", source = "isDiscounted")
+    @Mapping(target = "discountPercentage", source = "discountPercentage")
+    @Mapping(target = "discountedPrice", source = "discountedPrice")
+    @Mapping(target = "isAvailable", source = "isAvailable")
+    ProductResDto toDto(Product product);
+
+    List<ProductResDto> toDtoList(List<Product> products);
+
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "code", expression = "java(generateProductCode(category, productReqDto.getName()))")
+    @Mapping(target = "name", source = "productReqDto.name")
+    @Mapping(target = "description", source = "productReqDto.description")
+    @Mapping(target = "price", source = "productReqDto.price")
+    @Mapping(target = "imageUrl", source = "productReqDto.imageUrl")
+    @Mapping(target = "category", source = "category")
+    @Mapping(target = "isDiscounted", source = "productReqDto.isDiscounted")
+    @Mapping(target = "discountPercentage", source = "productReqDto.discountPercentage")
+    @Mapping(target = "isAvailable", source = "productReqDto.isAvailable")
+    @Mapping(target = "quantity", expression = "java(productReqDto.getQuantity() != null ? productReqDto.getQuantity() : 0)")
+    @Mapping(target = "discountedPrice", ignore = true)
+    @Mapping(target = "options", ignore = true)
+    Product createEntityFromDto(ProductReqDto productReqDto, Category category);
+
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "code", ignore = true)
+    @Mapping(target = "name", source = "productReqDto.name")
+    @Mapping(target = "description", source = "productReqDto.description")
+    @Mapping(target = "price", source = "productReqDto.price")
+    @Mapping(target = "imageUrl", source = "productReqDto.imageUrl")
+    @Mapping(target = "category", source = "category")
+    @Mapping(target = "isDiscounted", source = "productReqDto.isDiscounted")
+    @Mapping(target = "discountPercentage", source = "productReqDto.discountPercentage")
+    @Mapping(target = "isAvailable", source = "productReqDto.isAvailable")
+    @Mapping(target = "quantity", expression = "java(productReqDto.getQuantity() != null ? productReqDto.getQuantity() : product.getQuantity())")
+    @Mapping(target = "discountedPrice", ignore = true)
+    @Mapping(target = "options", ignore = true)
+    void updateEntityFromDto(ProductReqDto productReqDto, @MappingTarget Product product, Category category);
+
+    @AfterMapping
+    default void calculateDiscountedPrice(@MappingTarget Product product) {
+        if (Boolean.TRUE.equals(product.getIsDiscounted()) && product.getDiscountPercentage() > 0) {
+            BigDecimal discountAmount = product.getPrice()
+                    .multiply(BigDecimal.valueOf(product.getDiscountPercentage()))
+                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+            product.setDiscountedPrice(product.getPrice().subtract(discountAmount));
+        } else if (product.getIsDiscounted() == null || !product.getIsDiscounted()) {
+            product.setDiscountedPrice(null);
+        }
+    }
+
+    default LocalDateTime convertToLocalDateTime(Date date) {
+        return date != null 
+                ? date.toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime() 
+                : null;
+    }
+    
+    default String generateProductCode(Category category, String productName) {
+        if (category == null || productName == null) {
+            return "UNKNOWN-" + System.currentTimeMillis() % 10000;
+        }
+        
+        // Create a code based on category code and product name
+        String baseCode = category.getCode() + "-" + productName
+                .toUpperCase()
+                .replaceAll("[^A-Z0-9]", "")
+                .substring(0, Math.min(productName.length(), 5));
+        
+        // Add timestamp to ensure uniqueness
+        return baseCode + "-" + System.currentTimeMillis() % 10000;
+    }
+}
+   

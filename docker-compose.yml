@@ -1,0 +1,56 @@
+version: '3.8'
+
+services:
+  # Mail server with web interface for testing
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: gtcc-mailhog
+    ports:
+      - "1025:1025" # SMTP server port
+      - "8025:8025" # Web UI port
+    networks:
+      - gtcc-network
+    restart: unless-stopped
+
+  # PostgreSQL database (already configured in your application)
+  postgres:
+    image: postgres:14
+    container_name: gtcc-postgres
+    environment:
+      POSTGRES_DB: common
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: Haha123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - gtcc-network
+    restart: unless-stopped
+
+  # Keycloak service (already configured in your application)
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.4
+    container_name: gtcc-keycloak
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/common
+      KC_DB_USERNAME: admin
+      KC_DB_PASSWORD: Haha123
+    command: start-dev
+    ports:
+      - "8081:8080"
+    depends_on:
+      - postgres
+    networks:
+      - gtcc-network
+    restart: unless-stopped
+
+networks:
+  gtcc-network:
+    driver: bridge
+
+volumes:
+  postgres_data: 
