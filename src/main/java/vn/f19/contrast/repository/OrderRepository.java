@@ -15,4 +15,5 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     Optional<Order> findByOrderNumber(String orderNumber);
     List<Order> findByStatus(String status);
     List<Order> findByMemberIdAndStatus(Long memberId, String status);
+    Page<Order> findByStoreId(Long storeId, Pageable pageable);
 } 

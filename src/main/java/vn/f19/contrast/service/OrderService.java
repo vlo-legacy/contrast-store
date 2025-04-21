@@ -19,4 +19,5 @@ public interface OrderService {
     ResponseDto updatePaymentStatus(Long id, String paymentStatus);
     ResponseDto cancelOrder(Long id);
     ResponseDto getAvailableTimeSlots(Long storeId, LocalDate date);
+    ResponseDto getOrdersByStore(Long storeId, int page, int size);
 } 

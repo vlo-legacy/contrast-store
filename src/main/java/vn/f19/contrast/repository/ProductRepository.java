@@ -23,5 +23,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     List<Product> findTop10ByStoreOrderByCreatedDateDesc(Store store);
     Page<Product> findByNameContainingIgnoreCase(String name, Pageable pageable);
     Page<Product> findByNameContainingIgnoreCaseAndStore(String name, Store store, Pageable pageable);
+    Page<Product> findByCategoryAndNameContainingIgnoreCase(Category category, String name, Pageable pageable);
+    Page<Product> findByCategoryAndStoreAndNameContainingIgnoreCase(Category category, Store store, String name, Pageable pageable);
     Optional<Product> findByCode(String code);
 } 

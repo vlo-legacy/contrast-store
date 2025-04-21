@@ -3,6 +3,7 @@ package vn.f19.contrast.service;
 import org.springframework.data.domain.Page;
 import org.springframework.web.multipart.MultipartFile;
 import vn.f19.contrast.dto.req.ProductReqDto;
+import vn.f19.contrast.dto.req.ProductSearchReqDto;
 import vn.f19.contrast.dto.res.ProductResDto;
 import vn.f19.contrast.dto.res.ResponseDto;
 import vn.f19.contrast.entity.Category;
@@ -35,6 +36,8 @@ public interface ProductService {
     ResponseDto searchProducts(String keyword, int page, int size);
     ResponseDto searchProductsByStore(String keyword, Store store, int page, int size);
     ResponseDto searchProductsByStoreId(String keyword, Long storeId, int page, int size);
+    ResponseDto searchProductsWithCriteria(ProductSearchReqDto searchReqDto);
+    ResponseDto getProductsGroupedByCategory(Long storeId, String keyword, Integer productsPerCategory);
     ResponseDto deleteProduct(Long id);
     ResponseDto updateProductAvailability(Long id, boolean isAvailable);
     ResponseDto updateProductDiscount(Long id, boolean isDiscounted, int discountPercentage);

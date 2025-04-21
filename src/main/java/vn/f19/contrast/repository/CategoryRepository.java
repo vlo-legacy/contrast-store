@@ -12,4 +12,5 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
     Optional<Category> findByCode(String code);
     List<Category> findByIsActiveOrderByOrderIndexAsc(Boolean isActive);
     Optional<Category> findByCodeAndIsActiveTrue(String code);
+    List<Category> findAllByIsActiveTrue();
 } 

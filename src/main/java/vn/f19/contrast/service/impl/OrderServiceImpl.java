@@ -306,6 +306,20 @@ public class OrderServiceImpl implements OrderService {
         return new ResponseDto(timeSlots);
     }
     
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto getOrdersByStore(Long storeId, int page, int size) {
+        // Check if store exists
+        storeRepository.findById(storeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + storeId));
+        
+        PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdDate").descending());
+        Page<Order> orderPage = orderRepository.findByStoreId(storeId, pageRequest);
+        
+        List<OrderResDto> orderResDtos = orderMapper.toDtoList(orderPage.getContent());
+        return new ResponseDto(new GridResDto(orderPage.getTotalElements(), orderResDtos));
+    }
+    
     // Helper methods
     private String generateOrderNumber() {
         return LocalDateTime.now().getYear() + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();

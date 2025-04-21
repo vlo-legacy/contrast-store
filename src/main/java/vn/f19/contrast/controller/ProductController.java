@@ -180,4 +180,19 @@ public class ProductController {
             @RequestParam(required = false, defaultValue = "0") int discountPercentage) {
         return ResponseEntity.ok(productService.updateProductDiscount(id, isDiscounted, discountPercentage));
     }
+    
+    @PostMapping("/search")
+    @Operation(summary = "Tìm kiếm sản phẩm nâng cao", 
+            description = "Tìm kiếm sản phẩm theo nhiều tiêu chí: danh mục, cửa hàng, từ khóa. Hỗ trợ nhóm theo danh mục với số lượng sản phẩm giới hạn cho mỗi danh mục.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Tìm kiếm sản phẩm thành công",
+                    content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ResponseDto.class))}),
+            @ApiResponse(responseCode = "404", description = "Không tìm thấy cửa hàng hoặc danh mục"),
+            @ApiResponse(responseCode = "500", description = "Lỗi server")
+    })
+    public ResponseEntity<ResponseDto> searchProductsWithCriteria(
+            @Parameter(description = "Thông tin tìm kiếm sản phẩm", required = true)
+            @RequestBody vn.f19.contrast.dto.req.ProductSearchReqDto searchReqDto) {
+        return ResponseEntity.ok(productService.searchProductsWithCriteria(searchReqDto));
+    }
 } 

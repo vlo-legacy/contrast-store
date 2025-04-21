@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import vn.f19.contrast.dto.req.ProductReqDto;
+import vn.f19.contrast.dto.req.ProductSearchReqDto;
 import vn.f19.contrast.dto.res.GridResDto;
 import vn.f19.contrast.dto.res.ProductResDto;
 import vn.f19.contrast.dto.res.ResponseDto;
@@ -27,6 +28,8 @@ import vn.f19.contrast.service.AuditService;
 import vn.f19.contrast.service.CategoryService;
 import vn.f19.contrast.service.ProductService;
 import vn.f19.contrast.util.MinioUtils;
+import vn.f19.contrast.dto.res.CategoryProductsResDto;
+import vn.f19.contrast.repository.CategoryRepository;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -34,6 +37,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 @Slf4j
 @Service
@@ -46,6 +52,7 @@ public class ProductServiceImpl implements ProductService {
     private final AuditService auditService;
     private final ProductMapper productMapper;
     private final MinioUtils minioUtils;
+    private final CategoryRepository categoryRepository;
     
     @Value("${minio.bucketName}")
     private String bucketName;
@@ -456,5 +463,115 @@ public class ProductServiceImpl implements ProductService {
             log.error("Error uploading product image: ", e);
             throw new BadRequestException("Không thể tải lên hình ảnh: " + e.getMessage());
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto searchProductsWithCriteria(ProductSearchReqDto searchReqDto) {
+        // If grouping by category is requested
+        if (Boolean.TRUE.equals(searchReqDto.getGroupByCategory())) {
+            return getProductsGroupedByCategory(
+                searchReqDto.getStoreId(), 
+                searchReqDto.getKeyword(), 
+                searchReqDto.getProductsPerCategory());
+        }
+        
+        // Default pagination if not provided
+        int page = searchReqDto.getPage() != null ? searchReqDto.getPage() : 0;
+        int size = searchReqDto.getSize() != null ? searchReqDto.getSize() : 10;
+        
+        PageRequest pageRequest = PageRequest.of(page, size, Sort.by("name").ascending());
+        Page<Product> productPage;
+        
+        // Case 1: All criteria provided (category, store, keyword)
+        if (searchReqDto.getCategoryCode() != null && searchReqDto.getStoreId() != null && searchReqDto.getKeyword() != null) {
+            Category category = categoryService.findCategoryByCode(searchReqDto.getCategoryCode());
+            Store store = storeRepository.findById(searchReqDto.getStoreId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + searchReqDto.getStoreId()));
+            
+            productPage = productRepository.findByCategoryAndStoreAndNameContainingIgnoreCase(
+                    category, store, searchReqDto.getKeyword(), pageRequest);
+        }
+        // Case 2: Category and store provided
+        else if (searchReqDto.getCategoryCode() != null && searchReqDto.getStoreId() != null) {
+            return getProductsByCategoryCodeAndStoreId(searchReqDto.getCategoryCode(), searchReqDto.getStoreId(), page, size);
+        }
+        // Case 3: Category and keyword provided
+        else if (searchReqDto.getCategoryCode() != null && searchReqDto.getKeyword() != null) {
+            Category category = categoryService.findCategoryByCode(searchReqDto.getCategoryCode());
+            productPage = productRepository.findByCategoryAndNameContainingIgnoreCase(
+                    category, searchReqDto.getKeyword(), pageRequest);
+        }
+        // Case 4: Store and keyword provided
+        else if (searchReqDto.getStoreId() != null && searchReqDto.getKeyword() != null) {
+            return searchProductsByStoreId(searchReqDto.getKeyword(), searchReqDto.getStoreId(), page, size);
+        }
+        // Case 5: Only category provided
+        else if (searchReqDto.getCategoryCode() != null) {
+            return getProductsByCategoryCode(searchReqDto.getCategoryCode(), page, size);
+        }
+        // Case 6: Only store provided
+        else if (searchReqDto.getStoreId() != null) {
+            return getProductsByStoreId(searchReqDto.getStoreId(), page, size);
+        }
+        // Case 7: Only keyword provided
+        else if (searchReqDto.getKeyword() != null) {
+            return searchProducts(searchReqDto.getKeyword(), page, size);
+        }
+        // Case 8: No criteria provided, return all products
+        else {
+            return getAllProducts(page, size);
+        }
+        
+        List<ProductResDto> productResDtos = productMapper.toDtoList(productPage.getContent());
+        return new ResponseDto(new GridResDto(productPage.getTotalElements(), productResDtos));
+    }
+    
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto getProductsGroupedByCategory(Long storeId, String keyword, Integer productsPerCategory) {
+        // Default limit if not provided
+        int limit = productsPerCategory != null ? productsPerCategory : 5;
+        
+        // Get all active categories
+        List<Category> categories = categoryRepository.findAllByIsActiveTrue();
+        List<CategoryProductsResDto> result = new ArrayList<>();
+        
+        for (Category category : categories) {
+            PageRequest pageRequest = PageRequest.of(0, limit, Sort.by("createdDate").descending());
+            Page<Product> productPage;
+            
+            // Filter products based on parameters
+            if (storeId != null && keyword != null) {
+                Store store = storeRepository.findById(storeId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + storeId));
+                productPage = productRepository.findByCategoryAndStoreAndNameContainingIgnoreCase(
+                        category, store, keyword, pageRequest);
+            } else if (storeId != null) {
+                Store store = storeRepository.findById(storeId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + storeId));
+                productPage = productRepository.findByCategoryAndStore(category, store, pageRequest);
+            } else if (keyword != null) {
+                productPage = productRepository.findByCategoryAndNameContainingIgnoreCase(
+                        category, keyword, pageRequest);
+            } else {
+                productPage = productRepository.findByCategory(category, pageRequest);
+            }
+            
+            // Only include categories with products
+            if (productPage.getTotalElements() > 0) {
+                List<ProductResDto> productResDtos = productMapper.toDtoList(productPage.getContent());
+                
+                CategoryProductsResDto categoryProducts = new CategoryProductsResDto();
+                categoryProducts.setCategoryCode(category.getCode());
+                categoryProducts.setCategoryName(category.getName());
+                categoryProducts.setProducts(productResDtos);
+                categoryProducts.setTotalProducts(productPage.getTotalElements());
+                
+                result.add(categoryProducts);
+            }
+        }
+        
+        return new ResponseDto(result);
     }
 } 
