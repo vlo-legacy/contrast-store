@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import vn.f19.contrast.constant.VoucherStatus;
 
 import java.time.LocalDateTime;
 
@@ -36,8 +37,9 @@ public class MemberVoucher extends Audit {
 
     private LocalDateTime usedDate;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private Boolean isUsed;
+    private VoucherStatus status;
 
     private String usageReference;
 } 

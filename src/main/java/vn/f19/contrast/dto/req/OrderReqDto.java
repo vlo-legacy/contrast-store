@@ -34,9 +34,6 @@ public class OrderReqDto {
 
     @Schema(description = "ID của voucher thành viên muốn sử dụng (nếu có)", example = "123")
     private Long memberVoucherId;
-    
-    @Schema(description = "ID của giỏ hàng (nếu đặt hàng từ giỏ hàng)", example = "456")
-    private Long cartId;
 
     @NotNull(message = "Thời gian nhận hàng không được để trống")
     @Schema(description = "Thời gian nhận hàng", example = "2023-06-15T20:30:00", required = true)

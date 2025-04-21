@@ -1,25 +1,28 @@
 package vn.f19.contrast.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.f19.contrast.constant.VoucherStatus;
+import vn.f19.contrast.dto.req.CartToOrderReqDto;
 import vn.f19.contrast.dto.req.OrderItemReqDto;
 import vn.f19.contrast.dto.req.OrderReqDto;
 import vn.f19.contrast.dto.res.*;
 import vn.f19.contrast.entity.*;
+import vn.f19.contrast.exception.BadRequestException;
 import vn.f19.contrast.exception.ResourceNotFoundException;
 import vn.f19.contrast.mapper.OrderMapper;
 import vn.f19.contrast.repository.*;
-import vn.f19.contrast.service.CartService;
 import vn.f19.contrast.service.IAuthenticationFacade;
 import vn.f19.contrast.service.OrderService;
+import vn.f19.contrast.service.CartService;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -28,7 +31,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class OrderServiceImpl implements OrderService {
@@ -89,7 +91,8 @@ public class OrderServiceImpl implements OrderService {
             // Process selected options
             BigDecimal optionsPrice = BigDecimal.ZERO;
             if (itemReqDto.getSelectedOptions() != null && !itemReqDto.getSelectedOptions().isEmpty()) {
-                orderItem.setSelectedOptions(itemReqDto.getSelectedOptions());
+                // Create a new list for selected options instead of sharing the reference
+                orderItem.setSelectedOptions(new ArrayList<>(itemReqDto.getSelectedOptions()));
                 
                 // Calculate additional price from options
                 for (Long optionId : itemReqDto.getSelectedOptions()) {
@@ -98,6 +101,8 @@ public class OrderServiceImpl implements OrderService {
                     
                     optionsPrice = optionsPrice.add(option.getAdditionalPrice());
                 }
+            } else {
+                orderItem.setSelectedOptions(new ArrayList<>());
             }
             
             // Calculate total price for this item
@@ -115,8 +120,8 @@ public class OrderServiceImpl implements OrderService {
         
         // Process voucher if provided
         if (orderReqDto.getMemberVoucherId() != null) {
-            MemberVoucher memberVoucher = memberVoucherRepository.findByIdAndMemberIdAndIsUsedFalse(
-                    orderReqDto.getMemberVoucherId(), member.getId())
+            MemberVoucher memberVoucher = memberVoucherRepository.findByIdAndMemberIdAndStatus(
+                    orderReqDto.getMemberVoucherId(), member.getId(), VoucherStatus.AVAILABLE)
                     .orElseThrow(() -> new ResourceNotFoundException("Valid voucher not found with id: " + 
                             orderReqDto.getMemberVoucherId() + " for member: " + member.getId()));
             
@@ -144,8 +149,8 @@ public class OrderServiceImpl implements OrderService {
             order.setTotalAmount(totalAmount.subtract(discountAmount));
             order.setMemberVoucher(memberVoucher);
             
-            // Mark voucher as used
-            memberVoucher.setIsUsed(true);
+            // Mark voucher as reserved for this order
+            memberVoucher.setStatus(VoucherStatus.RESERVED);
             memberVoucher.setUsedDate(now);
             memberVoucher.setUsageReference(order.getOrderNumber());
             memberVoucherRepository.save(memberVoucher);
@@ -155,29 +160,6 @@ public class OrderServiceImpl implements OrderService {
         
         // Save order
         Order savedOrder = orderRepository.save(order);
-        
-        // Delete cart if cartId is provided
-        if (orderReqDto.getCartId() != null) {
-            try {
-                // Verify cart exists and belongs to the member
-                Cart cart = cartRepository.findById(orderReqDto.getCartId())
-                        .orElseThrow(() -> new ResourceNotFoundException("Cart not found with id: " + orderReqDto.getCartId()));
-                
-                if (!cart.getMember().getId().equals(member.getId())) {
-                    throw new IllegalStateException("Cart does not belong to the current user");
-                }
-                
-                // Delete the cart
-                cartRepository.delete(cart);
-                
-                // Alternatively, we could call the CartService to clear the cart:
-                // cartService.clearCart();
-            } catch (Exception e) {
-                // Just log the error but don't fail the order creation
-                // if there's an issue with the cart deletion
-                log.error("Error deleting cart: " + e.getMessage(), e);
-            }
-        }
         
         return new ResponseDto(orderMapper.toDto(savedOrder));
     }
@@ -240,6 +222,13 @@ public class OrderServiceImpl implements OrderService {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
         
+        // Update voucher status if order is completed
+        if ("COMPLETED".equals(status) && order.getMemberVoucher() != null) {
+            MemberVoucher memberVoucher = order.getMemberVoucher();
+            memberVoucher.setStatus(VoucherStatus.USED);
+            memberVoucherRepository.save(memberVoucher);
+        }
+        
         order.setStatus(status);
         Order updatedOrder = orderRepository.save(order);
         
@@ -264,10 +253,18 @@ public class OrderServiceImpl implements OrderService {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
         
-        // If order used a voucher, return the voucher
+        // If order used a voucher, update its status
         if (order.getMemberVoucher() != null) {
             MemberVoucher memberVoucher = order.getMemberVoucher();
-            memberVoucher.setIsUsed(false);
+            
+            // If the voucher was only reserved (not yet used), set it back to available
+            if (VoucherStatus.RESERVED.equals(memberVoucher.getStatus())) {
+                memberVoucher.setStatus(VoucherStatus.AVAILABLE);
+            } else {
+                // If voucher was already used, mark it as canceled
+                memberVoucher.setStatus(VoucherStatus.CANCELED);
+            }
+            
             memberVoucher.setUsedDate(null);
             memberVoucher.setUsageReference(null);
             memberVoucherRepository.save(memberVoucher);
@@ -346,6 +343,115 @@ public class OrderServiceImpl implements OrderService {
         
         List<OrderResDto> orderResDtos = orderMapper.toDtoList(orderPage.getContent());
         return new ResponseDto(new GridResDto(orderPage.getTotalElements(), orderResDtos));
+    }
+    
+    @Override
+    @Transactional
+    public ResponseDto createOrderFromCart(CartToOrderReqDto cartToOrderReqDto) {
+        String userId = authenticationFacade.getCurrentUser().getId();
+        // Find member by userId
+        Member member = memberRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
+        
+        // Find store by id
+        Store store = storeRepository.findById(cartToOrderReqDto.getStoreId())
+                .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + cartToOrderReqDto.getStoreId()));
+        
+        // Get cart
+        Cart cart = cartRepository.findByMemberId(member.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Cart not found for member"));
+        
+        // Check if cart is empty
+        if (cart.getItems() == null || cart.getItems().isEmpty()) {
+            throw new BadRequestException("Giỏ hàng trống, không thể tạo đơn hàng");
+        }
+        
+        // Create order
+        Order order = new Order();
+        order.setOrderNumber(generateOrderNumber());
+        order.setMember(member);
+        order.setStore(store);
+        order.setStatus("PENDING");
+        order.setPaymentStatus("PENDING");
+        order.setPickupTime(cartToOrderReqDto.getPickupTime());
+        
+        // Convert cart items to order items
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        
+        for (CartItem cartItem : cart.getItems()) {
+            Product product = cartItem.getProduct();
+            
+            // Create order item
+            OrderItem orderItem = new OrderItem();
+            orderItem.setProduct(product);
+            orderItem.setQuantity(cartItem.getQuantity());
+            orderItem.setSpecialInstructions(cartItem.getSpecialInstructions());
+            orderItem.setUnitPrice(cartItem.getUnitPrice());
+            orderItem.setTotalPrice(cartItem.getTotalPrice());
+            
+            // Create a new list for selected options instead of sharing the reference
+            if (cartItem.getSelectedOptions() != null && !cartItem.getSelectedOptions().isEmpty()) {
+                orderItem.setSelectedOptions(new ArrayList<>(cartItem.getSelectedOptions()));
+            } else {
+                orderItem.setSelectedOptions(new ArrayList<>());
+            }
+            
+            // Add to order
+            order.addItem(orderItem);
+            
+            // Add to total order amount
+            totalAmount = totalAmount.add(cartItem.getTotalPrice());
+        }
+        
+        order.setTotalAmount(totalAmount);
+        
+        // Process voucher if provided
+        if (cartToOrderReqDto.getMemberVoucherId() != null) {
+            MemberVoucher memberVoucher = memberVoucherRepository.findByIdAndMemberIdAndStatus(
+                    cartToOrderReqDto.getMemberVoucherId(), member.getId(), VoucherStatus.AVAILABLE)
+                    .orElseThrow(() -> new ResourceNotFoundException("Valid voucher not found with id: " + 
+                            cartToOrderReqDto.getMemberVoucherId() + " for member: " + member.getId()));
+            
+            // Check voucher validity
+            Voucher voucher = memberVoucher.getVoucher();
+            LocalDateTime now = LocalDateTime.now();
+            
+            if (voucher.getValidFrom().isAfter(now) || voucher.getValidTo().isBefore(now)) {
+                throw new BadRequestException("Voucher is not valid at this time");
+            }
+            
+            if (!Boolean.TRUE.equals(voucher.getIsActive())) {
+                throw new BadRequestException("Voucher is not active");
+            }
+            
+            // Apply discount
+            BigDecimal discountAmount = BigDecimal.valueOf(voucher.getDiscountAmount());
+            
+            // Ensure discount doesn't exceed total
+            if (discountAmount.compareTo(totalAmount) > 0) {
+                discountAmount = totalAmount;
+            }
+            
+            order.setDiscountAmount(discountAmount);
+            order.setTotalAmount(totalAmount.subtract(discountAmount));
+            order.setMemberVoucher(memberVoucher);
+            
+            // Mark voucher as reserved for this order
+            memberVoucher.setStatus(VoucherStatus.RESERVED);
+            memberVoucher.setUsedDate(now);
+            memberVoucher.setUsageReference(order.getOrderNumber());
+            memberVoucherRepository.save(memberVoucher);
+        } else {
+            order.setDiscountAmount(BigDecimal.ZERO);
+        }
+        
+        // Save order
+        Order savedOrder = orderRepository.save(order);
+        
+        // Clear the cart after successful order creation
+        cartService.clearCart();
+        
+        return new ResponseDto(orderMapper.toDto(savedOrder));
     }
     
     // Helper methods

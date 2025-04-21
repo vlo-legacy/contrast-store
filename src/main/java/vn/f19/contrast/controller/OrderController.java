@@ -13,10 +13,12 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import vn.f19.contrast.dto.req.CartToOrderReqDto;
 import vn.f19.contrast.dto.req.OrderReqDto;
 import vn.f19.contrast.dto.res.OrderResDto;
 import vn.f19.contrast.dto.res.ResponseDto;
 import vn.f19.contrast.dto.res.TimeSlotResDto;
+import vn.f19.contrast.service.CartService;
 import vn.f19.contrast.service.OrderService;
 
 import java.time.LocalDate;
@@ -30,23 +32,37 @@ import java.util.Map;
 public class OrderController {
 
     private final OrderService orderService;
+    private final CartService cartService;
+
+//    @PostMapping
+//    @Operation(summary = "Tạo đơn hàng mới", description = "Tạo một đơn hàng mới trong hệ thống")
+//    @ApiResponses(value = {
+//            @ApiResponse(responseCode = "201", description = "Tạo đơn hàng thành công",
+//                    content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ResponseDto.class))}),
+//            @ApiResponse(responseCode = "400", description = "Dữ liệu đầu vào không hợp lệ"),
+//            @ApiResponse(responseCode = "404", description = "Không tìm thấy thành viên hoặc sản phẩm"),
+//            @ApiResponse(responseCode = "500", description = "Lỗi server")
+//    })
+//    public ResponseEntity<ResponseDto> createOrder(
+//            @Parameter(description = "Thông tin đơn hàng cần tạo", required = true)
+//            @Valid @RequestBody OrderReqDto orderReqDto) {
+//        return new ResponseEntity<>(orderService.createOrder(orderReqDto), HttpStatus.CREATED);
+//    }
 
     @PostMapping
-    @Operation(
-        summary = "Tạo đơn hàng mới", 
-        description = "Tạo một đơn hàng mới trong hệ thống. Nếu cung cấp cartId, giỏ hàng sẽ tự động bị xóa sau khi đơn hàng được tạo."
-    )
+    @Operation(summary = "Tạo đơn hàng từ giỏ hàng", description = "Tạo đơn hàng từ giỏ hàng hiện tại của người dùng và xóa giỏ hàng sau khi đặt thành công")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Tạo đơn hàng thành công",
                     content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ResponseDto.class))}),
-            @ApiResponse(responseCode = "400", description = "Dữ liệu đầu vào không hợp lệ"),
-            @ApiResponse(responseCode = "404", description = "Không tìm thấy thành viên, sản phẩm hoặc giỏ hàng"),
+            @ApiResponse(responseCode = "400", description = "Dữ liệu đầu vào không hợp lệ hoặc giỏ hàng trống"),
+            @ApiResponse(responseCode = "404", description = "Không tìm thấy thành viên hoặc giỏ hàng"),
             @ApiResponse(responseCode = "500", description = "Lỗi server")
     })
-    public ResponseEntity<ResponseDto> createOrder(
-            @Parameter(description = "Thông tin đơn hàng cần tạo", required = true)
-            @Valid @RequestBody OrderReqDto orderReqDto) {
-        return new ResponseEntity<>(orderService.createOrder(orderReqDto), HttpStatus.CREATED);
+    public ResponseEntity<ResponseDto> createOrderFromCart(
+            @Parameter(description = "Thông tin đơn hàng từ giỏ hàng", required = true)
+            @Valid @RequestBody CartToOrderReqDto cartToOrderReqDto) {
+        ResponseDto response = orderService.createOrderFromCart(cartToOrderReqDto);
+        return new ResponseEntity<>(response, HttpStatus.CREATED);
     }
 
     @GetMapping("/{id}")
