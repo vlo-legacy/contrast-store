@@ -32,12 +32,15 @@ public class OrderController {
     private final OrderService orderService;
 
     @PostMapping
-    @Operation(summary = "Tạo đơn hàng mới", description = "Tạo một đơn hàng mới trong hệ thống")
+    @Operation(
+        summary = "Tạo đơn hàng mới", 
+        description = "Tạo một đơn hàng mới trong hệ thống. Nếu cung cấp cartId, giỏ hàng sẽ tự động bị xóa sau khi đơn hàng được tạo."
+    )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Tạo đơn hàng thành công",
                     content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ResponseDto.class))}),
             @ApiResponse(responseCode = "400", description = "Dữ liệu đầu vào không hợp lệ"),
-            @ApiResponse(responseCode = "404", description = "Không tìm thấy thành viên hoặc sản phẩm"),
+            @ApiResponse(responseCode = "404", description = "Không tìm thấy thành viên, sản phẩm hoặc giỏ hàng"),
             @ApiResponse(responseCode = "500", description = "Lỗi server")
     })
     public ResponseEntity<ResponseDto> createOrder(

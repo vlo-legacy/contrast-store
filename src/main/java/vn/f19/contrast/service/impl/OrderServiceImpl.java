@@ -1,6 +1,7 @@
 package vn.f19.contrast.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -14,6 +15,7 @@ import vn.f19.contrast.entity.*;
 import vn.f19.contrast.exception.ResourceNotFoundException;
 import vn.f19.contrast.mapper.OrderMapper;
 import vn.f19.contrast.repository.*;
+import vn.f19.contrast.service.CartService;
 import vn.f19.contrast.service.IAuthenticationFacade;
 import vn.f19.contrast.service.OrderService;
 
@@ -26,6 +28,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class OrderServiceImpl implements OrderService {
@@ -38,6 +41,8 @@ public class OrderServiceImpl implements OrderService {
     private final IAuthenticationFacade authenticationFacade;
     private final StoreRepository storeRepository;
     private final MemberVoucherRepository memberVoucherRepository;
+    private final CartRepository cartRepository;
+    private final CartService cartService;
 
     @Override
     @Transactional
@@ -150,6 +155,29 @@ public class OrderServiceImpl implements OrderService {
         
         // Save order
         Order savedOrder = orderRepository.save(order);
+        
+        // Delete cart if cartId is provided
+        if (orderReqDto.getCartId() != null) {
+            try {
+                // Verify cart exists and belongs to the member
+                Cart cart = cartRepository.findById(orderReqDto.getCartId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Cart not found with id: " + orderReqDto.getCartId()));
+                
+                if (!cart.getMember().getId().equals(member.getId())) {
+                    throw new IllegalStateException("Cart does not belong to the current user");
+                }
+                
+                // Delete the cart
+                cartRepository.delete(cart);
+                
+                // Alternatively, we could call the CartService to clear the cart:
+                // cartService.clearCart();
+            } catch (Exception e) {
+                // Just log the error but don't fail the order creation
+                // if there's an issue with the cart deletion
+                log.error("Error deleting cart: " + e.getMessage(), e);
+            }
+        }
         
         return new ResponseDto(orderMapper.toDto(savedOrder));
     }
