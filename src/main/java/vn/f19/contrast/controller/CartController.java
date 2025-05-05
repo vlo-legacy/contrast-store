@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import vn.f19.contrast.dto.req.CartItemReqDto;
+import vn.f19.contrast.dto.req.CartCheckoutReqDto;
 import vn.f19.contrast.dto.res.CartResDto;
 import vn.f19.contrast.dto.res.ResponseDto;
 import vn.f19.contrast.service.CartService;
@@ -92,5 +93,20 @@ public class CartController {
     })
     public ResponseEntity<ResponseDto> clearCart() {
         return ResponseEntity.ok(cartService.clearCart());
+    }
+
+    @PostMapping("/checkout")
+    @Operation(summary = "Tính toán đơn hàng từ giỏ hàng", description = "Tính toán tổng giá trị đơn hàng từ giỏ hàng, bao gồm áp dụng voucher nếu có")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Tính toán đơn hàng thành công",
+                    content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ResponseDto.class))}),
+            @ApiResponse(responseCode = "400", description = "Dữ liệu đầu vào không hợp lệ"),
+            @ApiResponse(responseCode = "404", description = "Không tìm thấy người dùng, giỏ hàng hoặc voucher"),
+            @ApiResponse(responseCode = "500", description = "Lỗi server")
+    })
+    public ResponseEntity<ResponseDto> checkoutCart(
+            @Parameter(description = "Thông tin yêu cầu tính toán đơn hàng", required = true)
+            @Valid @RequestBody CartCheckoutReqDto cartCheckoutReqDto) {
+        return ResponseEntity.ok(cartService.checkoutCart(cartCheckoutReqDto));
     }
 } 

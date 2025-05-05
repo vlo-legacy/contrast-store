@@ -39,7 +39,7 @@ public class ProductOptionController {
     public ResponseEntity<ResponseDto> createProductOption(
             @Parameter(description = "Thông tin tùy chọn cần tạo", required = true)
             @Valid @RequestBody ProductOptionReqDto productOptionReqDto) {
-        return ResponseEntity.ok(new ResponseDto(productOptionService.createProductOption(productOptionReqDto)));
+        return ResponseEntity.ok(productOptionService.createProductOption(productOptionReqDto));
     }
 
     @PutMapping("/{id}")
@@ -56,7 +56,7 @@ public class ProductOptionController {
             @PathVariable Long id,
             @Parameter(description = "Thông tin mới của tùy chọn", required = true)
             @Valid @RequestBody ProductOptionReqDto productOptionReqDto) {
-        return ResponseEntity.ok(new ResponseDto(productOptionService.updateProductOption(id, productOptionReqDto)));
+        return ResponseEntity.ok(productOptionService.updateProductOption(id, productOptionReqDto));
     }
 
     @GetMapping("/{id}")
@@ -70,7 +70,7 @@ public class ProductOptionController {
     public ResponseEntity<ResponseDto> getProductOptionById(
             @Parameter(description = "ID của tùy chọn cần lấy thông tin", required = true)
             @PathVariable Long id) {
-        return ResponseEntity.ok(new ResponseDto(productOptionService.getProductOptionById(id)));
+        return ResponseEntity.ok(productOptionService.getProductOptionById(id));
     }
 
     @GetMapping("/product/{productId}")
@@ -84,7 +84,7 @@ public class ProductOptionController {
     public ResponseEntity<ResponseDto> getProductOptionsByProductId(
             @Parameter(description = "ID của sản phẩm cần lấy tùy chọn", required = true)
             @PathVariable Long productId) {
-        return ResponseEntity.ok(new ResponseDto(productOptionService.getProductOptionsByProductId(productId)));
+        return ResponseEntity.ok(productOptionService.getProductOptionsByProductId(productId));
     }
 
     @GetMapping("/product/{productId}/type/{optionType}")
@@ -100,7 +100,7 @@ public class ProductOptionController {
             @PathVariable Long productId,
             @Parameter(description = "Loại tùy chọn (SIZE, SUGAR_LEVEL, ICE_LEVEL, TOPPING)", required = true)
             @PathVariable String optionType) {
-        return ResponseEntity.ok(new ResponseDto(productOptionService.getProductOptionsByProductIdAndType(productId, optionType)));
+        return ResponseEntity.ok(productOptionService.getProductOptionsByProductIdAndType(productId, optionType));
     }
 
     @DeleteMapping("/{id}")

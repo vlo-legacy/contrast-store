@@ -17,8 +17,11 @@ import vn.f19.contrast.service.IAuthenticationFacade;
 import vn.f19.contrast.mapper.ProductOptionMapper;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -32,6 +35,7 @@ public class CartServiceImpl implements CartService {
     private final ProductOptionMapper productOptionMapper;
     private final CartMapper cartMapper;
     private final IAuthenticationFacade authenticationFacade;
+    private final MemberVoucherRepository memberVoucherRepository;
 
     @Override
     @Transactional()
@@ -222,6 +226,77 @@ public class CartServiceImpl implements CartService {
         }
         
         return new ResponseDto("Giỏ hàng đã được xóa thành công");
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto checkoutCart(CartCheckoutReqDto checkoutReqDto) {
+        String userId = authenticationFacade.getCurrentUser().getId();
+        // Find member by userId
+        Member member = memberRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
+        
+        // Get cart
+        Cart cart = cartRepository.findByMemberId(member.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Cart not found for member with id: " + member.getId()));
+        
+        // Check if cart is empty
+        if (cart.getItems() == null || cart.getItems().isEmpty()) {
+            throw new ResourceNotFoundException("Giỏ hàng trống, không thể tính toán thanh toán");
+        }
+        
+        // Calculate total amount from cart items
+        BigDecimal totalAmount = cart.getTotalAmount();
+        
+        // Create checkout result
+        Map<String, Object> checkoutResult = new HashMap<>();
+        checkoutResult.put("cart", cartMapper.toDto(cart));
+        checkoutResult.put("subtotal", totalAmount);
+        
+        // Process voucher if provided
+        BigDecimal discountAmount = BigDecimal.ZERO;
+        
+        if (checkoutReqDto.getMemberVoucherId() != null) {
+            // Find the voucher and verify it exists and is available for this member
+            MemberVoucher memberVoucher = memberVoucherRepository.findByIdAndMemberIdAndStatus(
+                    checkoutReqDto.getMemberVoucherId(), 
+                    member.getId(), 
+                    VoucherStatus.AVAILABLE)
+                    .orElseThrow(() -> new ResourceNotFoundException("Valid voucher not found with id: " + 
+                            checkoutReqDto.getMemberVoucherId() + " for member: " + member.getId()));
+            
+            // Check voucher validity
+            Voucher voucher = memberVoucher.getVoucher();
+            LocalDateTime now = LocalDateTime.now();
+            
+            if (voucher.getValidFrom().isAfter(now) || voucher.getValidTo().isBefore(now)) {
+                throw new IllegalStateException("Voucher is not valid at this time");
+            }
+            
+            if (!Boolean.TRUE.equals(voucher.getIsActive())) {
+                throw new IllegalStateException("Voucher is not active");
+            }
+            
+            // Apply discount
+            discountAmount = BigDecimal.valueOf(voucher.getDiscountAmount());
+            
+            // Ensure discount doesn't exceed total
+            if (discountAmount.compareTo(totalAmount) > 0) {
+                discountAmount = totalAmount;
+            }
+            
+            // Add voucher info to result
+            checkoutResult.put("voucher", new HashMap<String, Object>() {{
+                put("id", memberVoucher.getId());
+                put("code", memberVoucher.getCode());
+                put("discountAmount", discountAmount);
+            }});
+        }
+        
+        checkoutResult.put("discountAmount", discountAmount);
+        checkoutResult.put("finalTotal", totalAmount.subtract(discountAmount));
+        
+        return new ResponseDto(checkoutResult);
     }
 
     // Helper method to create a new cart for a member
