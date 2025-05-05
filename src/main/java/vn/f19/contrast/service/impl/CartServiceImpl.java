@@ -3,6 +3,8 @@ package vn.f19.contrast.service.impl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.f19.contrast.constant.VoucherStatus;
+import vn.f19.contrast.dto.req.CartCheckoutReqDto;
 import vn.f19.contrast.dto.req.CartItemReqDto;
 import vn.f19.contrast.dto.res.CartItemResDto;
 import vn.f19.contrast.dto.res.CartResDto;
@@ -286,10 +288,11 @@ public class CartServiceImpl implements CartService {
             }
             
             // Add voucher info to result
+            BigDecimal finalDiscountAmount = discountAmount;
             checkoutResult.put("voucher", new HashMap<String, Object>() {{
                 put("id", memberVoucher.getId());
                 put("code", memberVoucher.getCode());
-                put("discountAmount", discountAmount);
+                put("discountAmount", finalDiscountAmount);
             }});
         }
         
