@@ -42,9 +42,6 @@ public class OrderResDto {
     @Schema(description = "Danh sách các sản phẩm trong đơn hàng")
     private List<OrderItemResDto> items;
     
-    @Schema(description = "Danh sách các tùy chọn sản phẩm trong đơn hàng")
-    private List<OrderOptionItemResDto> optionItems;
-    
     @Schema(description = "Tổng giá trị đơn hàng (VNĐ)", example = "158000")
     private BigDecimal totalAmount;
     

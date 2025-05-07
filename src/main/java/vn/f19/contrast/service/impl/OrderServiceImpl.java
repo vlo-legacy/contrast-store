@@ -39,7 +39,6 @@ public class OrderServiceImpl implements OrderService {
     private final MemberRepository memberRepository;
     private final ProductRepository productRepository;
     private final ProductOptionRepository productOptionRepository;
-    private final OrderOptionItemRepository orderOptionItemRepository;
     private final OrderMapper orderMapper;
     private final IAuthenticationFacade authenticationFacade;
     private final StoreRepository storeRepository;
@@ -362,9 +361,8 @@ public class OrderServiceImpl implements OrderService {
         Cart cart = cartRepository.findByMemberId(member.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Cart not found for member"));
         
-        // Check if cart is empty (both items and optionItems)
-        if ((cart.getItems() == null || cart.getItems().isEmpty()) && 
-            (cart.getOptionItems() == null || cart.getOptionItems().isEmpty())) {
+        // Check if cart is empty
+        if (cart.getItems() == null || cart.getItems().isEmpty()) {
             throw new BadRequestException("Giỏ hàng trống, không thể tạo đơn hàng");
         }
         
@@ -380,7 +378,6 @@ public class OrderServiceImpl implements OrderService {
         // Convert cart items to order items
         BigDecimal totalAmount = BigDecimal.ZERO;
         
-        // Process regular cart items
         for (CartItem cartItem : cart.getItems()) {
             Product product = cartItem.getProduct();
             
@@ -404,23 +401,6 @@ public class OrderServiceImpl implements OrderService {
             
             // Add to total order amount
             totalAmount = totalAmount.add(cartItem.getTotalPrice());
-        }
-        
-        // Process cart option items
-        for (CartOptionItem cartOptionItem : cart.getOptionItems()) {
-            // Create order option item
-            OrderOptionItem orderOptionItem = new OrderOptionItem();
-            orderOptionItem.setProductOption(cartOptionItem.getProductOption());
-            orderOptionItem.setQuantity(cartOptionItem.getQuantity());
-            orderOptionItem.setSpecialInstructions(cartOptionItem.getSpecialInstructions());
-            orderOptionItem.setUnitPrice(cartOptionItem.getUnitPrice());
-            orderOptionItem.setTotalPrice(cartOptionItem.getTotalPrice());
-            
-            // Add to order
-            order.addOptionItem(orderOptionItem);
-            
-            // Add to total order amount
-            totalAmount = totalAmount.add(cartOptionItem.getTotalPrice());
         }
         
         order.setTotalAmount(totalAmount);

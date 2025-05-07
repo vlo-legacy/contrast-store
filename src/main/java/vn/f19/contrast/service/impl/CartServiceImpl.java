@@ -6,7 +6,6 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.f19.contrast.constant.VoucherStatus;
 import vn.f19.contrast.dto.req.CartCheckoutReqDto;
 import vn.f19.contrast.dto.req.CartItemReqDto;
-import vn.f19.contrast.dto.req.ProductOptionCartReqDto;
 import vn.f19.contrast.dto.res.CartItemResDto;
 import vn.f19.contrast.dto.res.CartResDto;
 import vn.f19.contrast.dto.res.ProductOptionResDto;
@@ -18,7 +17,6 @@ import vn.f19.contrast.repository.*;
 import vn.f19.contrast.service.CartService;
 import vn.f19.contrast.service.IAuthenticationFacade;
 import vn.f19.contrast.mapper.ProductOptionMapper;
-import vn.f19.contrast.mapper.CartOptionItemMapper;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -36,10 +34,8 @@ public class CartServiceImpl implements CartService {
     private final MemberRepository memberRepository;
     private final ProductRepository productRepository;
     private final ProductOptionRepository productOptionRepository;
-    private final CartOptionItemRepository cartOptionItemRepository;
     private final ProductOptionMapper productOptionMapper;
     private final CartMapper cartMapper;
-    private final CartOptionItemMapper cartOptionItemMapper;
     private final IAuthenticationFacade authenticationFacade;
     private final MemberVoucherRepository memberVoucherRepository;
 
@@ -227,7 +223,6 @@ public class CartServiceImpl implements CartService {
         // If cart exists, clear it
         if (cart != null) {
             cart.getItems().clear();
-            cart.getOptionItems().clear();
             cart.setTotalAmount(BigDecimal.ZERO);
             cartRepository.save(cart);
         }
@@ -305,83 +300,6 @@ public class CartServiceImpl implements CartService {
         checkoutResult.put("finalTotal", totalAmount.subtract(discountAmount));
         
         return new ResponseDto(checkoutResult);
-    }
-
-    @Override
-    @Transactional
-    public ResponseDto addOptionToCart(ProductOptionCartReqDto productOptionCartReqDto) {
-        String userId = authenticationFacade.getCurrentUser().getId();
-        // Find member by userId
-        Member member = memberRepository.findByUserId(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
-        
-        // Verify product option exists
-        ProductOption productOption = productOptionRepository.findById(productOptionCartReqDto.getOptionId())
-                .orElseThrow(() -> new ResourceNotFoundException("Product option not found with id: " + productOptionCartReqDto.getOptionId()));
-        
-        // Get cart or create new one if not exists
-        Cart cart = cartRepository.findByMemberId(member.getId())
-                .orElseGet(() -> createNewCart(member.getId()));
-        
-        // Check if option item already exists in cart
-        CartOptionItem cartOptionItem = cartOptionItemRepository.findByCartIdAndProductOptionId(cart.getId(), productOption.getId())
-                .orElseGet(() -> {
-                    CartOptionItem newItem = new CartOptionItem();
-                    newItem.setCart(cart);
-                    newItem.setProductOption(productOption);
-                    return newItem;
-                });
-        
-        // Update item fields
-        cartOptionItem.setQuantity(productOptionCartReqDto.getQuantity());
-        
-        // Get product option price
-        BigDecimal unitPrice = productOption.getAdditionalPrice();
-        
-        cartOptionItem.setUnitPrice(unitPrice);
-        cartOptionItem.setSpecialInstructions(productOptionCartReqDto.getSpecialInstructions());
-        
-        // Calculate total price for this item
-        BigDecimal itemTotal = unitPrice.multiply(BigDecimal.valueOf(productOptionCartReqDto.getQuantity()));
-        cartOptionItem.setTotalPrice(itemTotal);
-        
-        // Add to cart if new item
-        if (cartOptionItem.getId() == null) {
-            cart.addOptionItem(cartOptionItem);
-        }
-        
-        // Save cart and update total
-        cart.updateTotalAmount();
-        Cart savedCart = cartRepository.save(cart);
-        
-        return new ResponseDto(cartMapper.toDto(savedCart));
-    }
-
-    @Override
-    @Transactional
-    public ResponseDto removeOptionItemFromCart(Long optionItemId) {
-        String userId = authenticationFacade.getCurrentUser().getId();
-        // Find member by userId
-        Member member = memberRepository.findByUserId(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
-        
-        // Get cart
-        Cart cart = cartRepository.findByMemberId(member.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Cart not found for member with id: " + member.getId()));
-        
-        // Find option item
-        CartOptionItem cartOptionItem = cart.getOptionItems().stream()
-                .filter(item -> item.getId().equals(optionItemId))
-                .findFirst()
-                .orElseThrow(() -> new ResourceNotFoundException("Cart option item not found with id: " + optionItemId));
-        
-        // Remove option item from cart
-        cart.removeOptionItem(cartOptionItem);
-        
-        // Save cart and update total
-        Cart savedCart = cartRepository.save(cart);
-        
-        return new ResponseDto(cartMapper.toDto(savedCart));
     }
 
     // Helper method to create a new cart for a member

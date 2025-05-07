@@ -33,7 +33,7 @@ public class ProductReqDto {
     private String imageUrl;
     
     @NotBlank(message = "Danh mục sản phẩm không được để trống")
-    @Schema(description = "Danh mục sản phẩm", example = "TEA", required = true, allowableValues = {"TEA", "COFFEE", "MILK_TEA", "FRUIT_TEA", "SMOOTHIE"})
+    @Schema(description = "Danh mục sản phẩm", example = "TEA", required = true)
     private String category;
     
     @Schema(description = "ID của cửa hàng mà sản phẩm thuộc về", example = "1")
