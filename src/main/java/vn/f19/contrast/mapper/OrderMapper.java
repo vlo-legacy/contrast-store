@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
 
 @Mapper(componentModel = MappingConstants.ComponentModel.SPRING, 
         unmappedTargetPolicy = ReportingPolicy.IGNORE,
-        uses = {ProductMapper.class, ProductOptionMapper.class})
+        uses = {ProductMapper.class, ProductOptionMapper.class, OrderOptionItemMapper.class})
 public abstract class OrderMapper {
 
     @Autowired
@@ -30,6 +30,9 @@ public abstract class OrderMapper {
     
     @Autowired
     protected ProductOptionMapper productOptionMapper;
+    
+    @Autowired
+    protected OrderOptionItemMapper orderOptionItemMapper;
     
     @Autowired
     protected FileUrlUtils fileUrlUtils;
@@ -46,6 +49,9 @@ public abstract class OrderMapper {
     @Mapping(target = "status", source = "status")
     @Mapping(target = "paymentStatus", source = "paymentStatus")
     @Mapping(target = "items", source = "items")
+    @Mapping(target = "optionItems", source = "optionItems")
+    @Mapping(target = "createdAt", source = "createdDate", qualifiedByName = "orderMapperDateToLocalDateTime")
+    @Mapping(target = "updatedAt", source = "updatedDate", qualifiedByName = "orderMapperDateToLocalDateTime")
     public abstract OrderResDto toDto(Order order);
 
     public abstract List<OrderResDto> toDtoList(List<Order> orders);
@@ -85,5 +91,10 @@ public abstract class OrderMapper {
         }
         
         return result;
+    }
+    
+    @Named("orderMapperDateToLocalDateTime")
+    protected LocalDateTime dateToLocalDateTime(Date date) {
+        return date != null ? date.toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime() : null;
     }
 } 

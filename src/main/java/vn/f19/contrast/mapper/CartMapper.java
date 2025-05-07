@@ -17,7 +17,7 @@ import java.util.Date;
 import java.util.List;
 
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE,
-        uses = {ProductOptionMapper.class})
+        uses = {ProductOptionMapper.class, CartOptionItemMapper.class})
 public abstract class CartMapper {
     
     @Autowired
@@ -27,14 +27,18 @@ public abstract class CartMapper {
     protected ProductOptionMapper productOptionMapper;
     
     @Autowired
+    protected CartOptionItemMapper cartOptionItemMapper;
+    
+    @Autowired
     protected FileUrlUtils fileUrlUtils;
     
     @Mapping(target = "id", source = "id")
     @Mapping(target = "memberId", source = "member.id")
     @Mapping(target = "totalAmount", source = "totalAmount")
     @Mapping(target = "items", source = "items")
-    @Mapping(target = "createdAt", source = "createdDate", qualifiedByName = "dateToLocalDateTime")
-    @Mapping(target = "updatedAt", source = "updatedDate", qualifiedByName = "dateToLocalDateTime")
+    @Mapping(target = "optionItems", source = "optionItems")
+    @Mapping(target = "createdAt", source = "createdDate", qualifiedByName = "cartMapperDateToLocalDateTime")
+    @Mapping(target = "updatedAt", source = "updatedDate", qualifiedByName = "cartMapperDateToLocalDateTime")
     public abstract CartResDto toDto(Cart cart);
     
     @Mapping(target = "id", source = "id")
@@ -66,5 +70,9 @@ public abstract class CartMapper {
         
         return result;
     }
-
+    
+    @Named("cartMapperDateToLocalDateTime")
+    protected LocalDateTime dateToLocalDateTime(Date date) {
+        return date != null ? date.toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime() : null;
+    }
 } 

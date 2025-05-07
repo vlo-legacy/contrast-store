@@ -22,8 +22,8 @@ public interface ProductOptionMapper {
     ProductOption toEntity(ProductOptionReqDto productOptionReqDto, Product product);
 
     @Mapping(target = "productId", expression = "java(productOption.getProduct().getId())")
-    @Mapping(target = "createdAt", source = "createdDate", qualifiedByName = "dateToLocalDateTime")
-    @Mapping(target = "updatedAt", source = "updatedDate", qualifiedByName = "dateToLocalDateTime")
+    @Mapping(target = "createdAt", source = "createdDate", qualifiedByName = "productOptionDateToLocalDateTime")
+    @Mapping(target = "updatedAt", source = "updatedDate", qualifiedByName = "productOptionDateToLocalDateTime")
     ProductOptionResDto toDto(ProductOption productOption);
 
     List<ProductOptionResDto> toDtoList(List<ProductOption> productOptions);
@@ -34,7 +34,7 @@ public interface ProductOptionMapper {
     @Mapping(target = "additionalPrice", source = "productOptionReqDto.additionalPrice")
     void updateEntityFromDto(ProductOptionReqDto productOptionReqDto, @MappingTarget ProductOption productOption, Product product);
     
-    @Named("dateToLocalDateTime")
+    @Named("productOptionDateToLocalDateTime")
     default LocalDateTime dateToLocalDateTime(Date date) {
         return date != null ? date.toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime() : null;
     }

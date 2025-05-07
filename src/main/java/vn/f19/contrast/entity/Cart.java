@@ -26,6 +26,9 @@ public class Cart extends Audit {
 
     @OneToMany(mappedBy = "cart", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<CartItem> items = new ArrayList<>();
+    
+    @OneToMany(mappedBy = "cart", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<CartOptionItem> optionItems = new ArrayList<>();
 
     @Column(nullable = false)
     private BigDecimal totalAmount = BigDecimal.ZERO;
@@ -43,11 +46,31 @@ public class Cart extends Audit {
         item.setCart(null);
         updateTotalAmount();
     }
+    
+    // Helper method to add an option item to the cart
+    public void addOptionItem(CartOptionItem optionItem) {
+        optionItems.add(optionItem);
+        optionItem.setCart(this);
+        updateTotalAmount();
+    }
+
+    // Helper method to remove an option item from the cart
+    public void removeOptionItem(CartOptionItem optionItem) {
+        optionItems.remove(optionItem);
+        optionItem.setCart(null);
+        updateTotalAmount();
+    }
 
     // Helper method to update the total amount
     public void updateTotalAmount() {
-        this.totalAmount = items.stream()
+        BigDecimal itemsTotal = items.stream()
                 .map(CartItem::getTotalPrice)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+                
+        BigDecimal optionItemsTotal = optionItems.stream()
+                .map(CartOptionItem::getTotalPrice)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                
+        this.totalAmount = itemsTotal.add(optionItemsTotal);
     }
 } 

@@ -44,6 +44,9 @@ public class Order extends Audit {
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> items = new ArrayList<>();
+    
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<OrderOptionItem> optionItems = new ArrayList<>();
 
     @Column(nullable = false)
     private BigDecimal totalAmount;
@@ -64,5 +67,17 @@ public class Order extends Audit {
     public void removeItem(OrderItem item) {
         items.remove(item);
         item.setOrder(null);
+    }
+    
+    // Helper method to add an option item to the order
+    public void addOptionItem(OrderOptionItem optionItem) {
+        optionItems.add(optionItem);
+        optionItem.setOrder(this);
+    }
+
+    // Helper method to remove an option item from the order
+    public void removeOptionItem(OrderOptionItem optionItem) {
+        optionItems.remove(optionItem);
+        optionItem.setOrder(null);
     }
 } 

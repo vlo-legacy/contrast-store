@@ -24,6 +24,9 @@ public class CartResDto {
     @Schema(description = "Danh sách các sản phẩm trong giỏ hàng")
     private List<CartItemResDto> items;
     
+    @Schema(description = "Danh sách các tùy chọn sản phẩm trong giỏ hàng")
+    private List<CartOptionItemResDto> optionItems;
+    
     @Schema(description = "Tổng giá trị của giỏ hàng (VNĐ)", example = "158000")
     private BigDecimal totalAmount;
     
