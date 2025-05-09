@@ -45,7 +45,7 @@ public class CartServiceImpl implements CartService {
         String userId = authenticationFacade.getCurrentUser().getId();
         // Find member by userId
         Member member = memberRepository.findByUserId(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
         
         // Get cart or create new one if not exists
         Cart cart = cartRepository.findByMemberId(member.getId())
@@ -60,11 +60,11 @@ public class CartServiceImpl implements CartService {
         String userId = authenticationFacade.getCurrentUser().getId();
         // Find member by userId
         Member member = memberRepository.findByUserId(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
         
         // Verify product exists
         Product product = productRepository.findById(cartItemReqDto.getProductId())
-                .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + cartItemReqDto.getProductId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm với mã: " + cartItemReqDto.getProductId()));
         
         // Get cart or create new one if not exists
         Cart cart = cartRepository.findByMemberId(member.getId())
@@ -98,7 +98,7 @@ public class CartServiceImpl implements CartService {
             // Calculate additional price from options
             for (Long optionId : cartItemReqDto.getSelectedOptions()) {
                 ProductOption option = productOptionRepository.findById(optionId)
-                        .orElseThrow(() -> new ResourceNotFoundException("Product option not found with id: " + optionId));
+                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tùy chọn sản phẩm với mã: " + optionId));
                 
                 optionsPrice = optionsPrice.add(option.getAdditionalPrice());
             }
@@ -126,21 +126,21 @@ public class CartServiceImpl implements CartService {
         String userId = authenticationFacade.getCurrentUser().getId();
         // Find member by userId
         Member member = memberRepository.findByUserId(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
         
         // Get cart
         Cart cart = cartRepository.findByMemberId(member.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Cart not found for member with id: " + member.getId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy giỏ hàng cho thành viên với mã: " + member.getId()));
         
         // Find cart item
         CartItem cartItem = cart.getItems().stream()
                 .filter(item -> item.getId().equals(itemId))
                 .findFirst()
-                .orElseThrow(() -> new ResourceNotFoundException("Cart item not found with id: " + itemId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm trong giỏ hàng với mã: " + itemId));
         
         // Verify product exists
         Product product = productRepository.findById(cartItemReqDto.getProductId())
-                .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + cartItemReqDto.getProductId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm với mã: " + cartItemReqDto.getProductId()));
         
         // Update item fields
         cartItem.setProduct(product);
@@ -162,7 +162,7 @@ public class CartServiceImpl implements CartService {
             // Calculate additional price from options
             for (Long optionId : cartItemReqDto.getSelectedOptions()) {
                 ProductOption option = productOptionRepository.findById(optionId)
-                        .orElseThrow(() -> new ResourceNotFoundException("Product option not found with id: " + optionId));
+                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tùy chọn sản phẩm với mã: " + optionId));
                 
                 optionsPrice = optionsPrice.add(option.getAdditionalPrice());
             }
@@ -187,17 +187,17 @@ public class CartServiceImpl implements CartService {
         String userId = authenticationFacade.getCurrentUser().getId();
         // Find member by userId
         Member member = memberRepository.findByUserId(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
         
         // Get cart
         Cart cart = cartRepository.findByMemberId(member.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Cart not found for member with id: " + member.getId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy giỏ hàng cho thành viên với mã: " + member.getId()));
         
         // Find cart item
         CartItem cartItem = cart.getItems().stream()
                 .filter(item -> item.getId().equals(itemId))
                 .findFirst()
-                .orElseThrow(() -> new ResourceNotFoundException("Cart item not found with id: " + itemId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm trong giỏ hàng với mã: " + itemId));
         
         // Remove item from cart
         cart.removeItem(cartItem);
@@ -214,7 +214,7 @@ public class CartServiceImpl implements CartService {
         String userId = authenticationFacade.getCurrentUser().getId();
         // Find member by userId
         Member member = memberRepository.findByUserId(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
         
         // Get cart
         Cart cart = cartRepository.findByMemberId(member.getId())
@@ -236,11 +236,11 @@ public class CartServiceImpl implements CartService {
         String userId = authenticationFacade.getCurrentUser().getId();
         // Find member by userId
         Member member = memberRepository.findByUserId(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
         
         // Get cart
         Cart cart = cartRepository.findByMemberId(member.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Cart not found for member with id: " + member.getId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy giỏ hàng cho thành viên với mã: " + member.getId()));
         
         // Check if cart is empty
         if (cart.getItems() == null || cart.getItems().isEmpty()) {
@@ -264,19 +264,19 @@ public class CartServiceImpl implements CartService {
                     checkoutReqDto.getMemberVoucherId(), 
                     member.getId(), 
                     VoucherStatus.AVAILABLE)
-                    .orElseThrow(() -> new ResourceNotFoundException("Valid voucher not found with id: " + 
-                            checkoutReqDto.getMemberVoucherId() + " for member: " + member.getId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy voucher hợp lệ với mã: " + 
+                            checkoutReqDto.getMemberVoucherId() + " cho thành viên: " + member.getId()));
             
             // Check voucher validity
             Voucher voucher = memberVoucher.getVoucher();
             LocalDateTime now = LocalDateTime.now();
             
             if (voucher.getValidFrom().isAfter(now) || voucher.getValidTo().isBefore(now)) {
-                throw new IllegalStateException("Voucher is not valid at this time");
+                throw new IllegalStateException("Voucher không hợp lệ tại thời điểm này");
             }
             
             if (!Boolean.TRUE.equals(voucher.getIsActive())) {
-                throw new IllegalStateException("Voucher is not active");
+                throw new IllegalStateException("Voucher không còn kích hoạt");
             }
             
             // Apply discount
@@ -305,7 +305,7 @@ public class CartServiceImpl implements CartService {
     // Helper method to create a new cart for a member
     private Cart createNewCart(Long memberId) {
         Member member = memberRepository.findById(memberId)
-                .orElseThrow(() -> new ResourceNotFoundException("Member not found with id: " + memberId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với mã: " + memberId));
         
         Cart cart = new Cart();
         cart.setMember(member);

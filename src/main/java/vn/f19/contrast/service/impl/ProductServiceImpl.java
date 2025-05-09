@@ -67,7 +67,7 @@ public class ProductServiceImpl implements ProductService {
         Store store = null;
         if (productReqDto.getStoreId() != null) {
             store = storeRepository.findById(productReqDto.getStoreId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + productReqDto.getStoreId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + productReqDto.getStoreId()));
         }
 
         // Create product entity using mapper
@@ -105,7 +105,7 @@ public class ProductServiceImpl implements ProductService {
     @Transactional
     public ResponseDto updateProduct(Long id, ProductReqDto productReqDto) {
         Product product = productRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm với mã: " + id));
         
         // Find category by code
         Category category = categoryService.findCategoryByCode(productReqDto.getCategory());
@@ -114,7 +114,7 @@ public class ProductServiceImpl implements ProductService {
         Store store = null;
         if (productReqDto.getStoreId() != null) {
             store = storeRepository.findById(productReqDto.getStoreId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + productReqDto.getStoreId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + productReqDto.getStoreId()));
         } else if (product.getStore() != null) {
             store = product.getStore();
         }
@@ -147,7 +147,7 @@ public class ProductServiceImpl implements ProductService {
                     try {
                         minioUtils.removeFile(bucketName, imageUrl);
                     } catch (Exception e) {
-                        log.error("Error deleting old image: {}", e.getMessage());
+                        log.error("Lỗi khi xóa ảnh cũ: {}", e.getMessage());
                     }
                 }
                 
@@ -174,7 +174,7 @@ public class ProductServiceImpl implements ProductService {
     
     private ProductResDto getProductByIdInternal(Long id) {
         Product product = productRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm với mã: " + id));
         return productMapper.toDto(product);
     }
 
@@ -228,7 +228,7 @@ public class ProductServiceImpl implements ProductService {
     @Transactional(readOnly = true)
     public ResponseDto getProductsByStoreId(Long storeId, int page, int size) {
         Store store = storeRepository.findById(storeId)
-                .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + storeId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + storeId));
         return getProductsByStore(store, page, size);
     }
     
@@ -250,7 +250,7 @@ public class ProductServiceImpl implements ProductService {
     public ResponseDto getProductsByCategoryCodeAndStoreId(String categoryCode, Long storeId, int page, int size) {
         Category category = categoryService.findCategoryByCode(categoryCode);
         Store store = storeRepository.findById(storeId)
-                .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + storeId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + storeId));
         return getProductsByCategoryAndStore(category, store, page, size);
     }
 
@@ -284,7 +284,7 @@ public class ProductServiceImpl implements ProductService {
     @Transactional(readOnly = true)
     public ResponseDto getDiscountedProductsByStoreId(Long storeId, int page, int size) {
         Store store = storeRepository.findById(storeId)
-                .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + storeId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + storeId));
         return getDiscountedProductsByStore(store, page, size);
     }
 
@@ -316,7 +316,7 @@ public class ProductServiceImpl implements ProductService {
     @Transactional(readOnly = true)
     public ResponseDto getNewArrivalsByStoreId(Long storeId) {
         Store store = storeRepository.findById(storeId)
-                .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + storeId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + storeId));
         return getNewArrivalsByStore(store);
     }
 
@@ -350,7 +350,7 @@ public class ProductServiceImpl implements ProductService {
     @Transactional(readOnly = true)
     public ResponseDto searchProductsByStoreId(String keyword, Long storeId, int page, int size) {
         Store store = storeRepository.findById(storeId)
-                .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + storeId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + storeId));
         return searchProductsByStore(keyword, store, page, size);
     }
 
@@ -358,7 +358,7 @@ public class ProductServiceImpl implements ProductService {
     @Transactional
     public ResponseDto deleteProduct(Long id) {
         Product product = productRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm với mã: " + id));
                 
         try {
             // Try to delete the product image if exists
@@ -366,7 +366,7 @@ public class ProductServiceImpl implements ProductService {
             try {
                     minioUtils.removeFile(bucketName, product.getImageUrl());
             } catch (Exception e) {
-                log.error("Error deleting product image: {}", e.getMessage());
+                log.error("Lỗi khi xóa hình ảnh sản phẩm: {}", e.getMessage());
             }
         }
         
@@ -381,7 +381,7 @@ public class ProductServiceImpl implements ProductService {
     @Transactional
     public ResponseDto updateProductAvailability(Long id, boolean isAvailable) {
         Product product = productRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm với mã: " + id));
         
         product.setIsAvailable(isAvailable);
         
@@ -487,7 +487,7 @@ public class ProductServiceImpl implements ProductService {
         if (searchReqDto.getCategoryCode() != null && searchReqDto.getStoreId() != null && searchReqDto.getKeyword() != null) {
             Category category = categoryService.findCategoryByCode(searchReqDto.getCategoryCode());
             Store store = storeRepository.findById(searchReqDto.getStoreId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + searchReqDto.getStoreId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + searchReqDto.getStoreId()));
             
             productPage = productRepository.findByCategoryAndStoreAndNameContainingIgnoreCase(
                     category, store, searchReqDto.getKeyword(), pageRequest);
@@ -544,12 +544,12 @@ public class ProductServiceImpl implements ProductService {
             // Filter products based on parameters
             if (storeId != null && keyword != null) {
                 Store store = storeRepository.findById(storeId)
-                        .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + storeId));
+                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + storeId));
                 productPage = productRepository.findByCategoryAndStoreAndNameContainingIgnoreCase(
                         category, store, keyword, pageRequest);
             } else if (storeId != null) {
                 Store store = storeRepository.findById(storeId)
-                        .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + storeId));
+                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + storeId));
                 productPage = productRepository.findByCategoryAndStore(category, store, pageRequest);
             } else if (keyword != null) {
                 productPage = productRepository.findByCategoryAndNameContainingIgnoreCase(

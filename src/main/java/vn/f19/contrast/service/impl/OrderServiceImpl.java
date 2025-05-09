@@ -59,11 +59,11 @@ public class OrderServiceImpl implements OrderService {
         String userId = authenticationFacade.getCurrentUser().getId();
         // Find member by userId
         Member member = memberRepository.findByUserId(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
         
         // Find store by id
         Store store = storeRepository.findById(orderReqDto.getStoreId())
-                .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + orderReqDto.getStoreId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + orderReqDto.getStoreId()));
         
         // Create order
         Order order = new Order();
@@ -80,7 +80,7 @@ public class OrderServiceImpl implements OrderService {
         for (OrderItemReqDto itemReqDto : orderReqDto.getItems()) {
             // Verify product exists
             Product product = productRepository.findById(itemReqDto.getProductId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + itemReqDto.getProductId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm với mã: " + itemReqDto.getProductId()));
             
             // Create order item
             OrderItem orderItem = new OrderItem();
@@ -104,7 +104,7 @@ public class OrderServiceImpl implements OrderService {
                 // Calculate additional price from options
                 for (Long optionId : itemReqDto.getSelectedOptions()) {
                     ProductOption option = productOptionRepository.findById(optionId)
-                            .orElseThrow(() -> new ResourceNotFoundException("Product option not found with id: " + optionId));
+                            .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tùy chọn sản phẩm với mã: " + optionId));
                     
                     optionsPrice = optionsPrice.add(option.getAdditionalPrice());
                 }
@@ -129,19 +129,19 @@ public class OrderServiceImpl implements OrderService {
         if (orderReqDto.getMemberVoucherId() != null) {
             MemberVoucher memberVoucher = memberVoucherRepository.findByIdAndMemberIdAndStatus(
                     orderReqDto.getMemberVoucherId(), member.getId(), VoucherStatus.AVAILABLE)
-                    .orElseThrow(() -> new ResourceNotFoundException("Valid voucher not found with id: " + 
-                            orderReqDto.getMemberVoucherId() + " for member: " + member.getId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy voucher hợp lệ với mã: " + 
+                            orderReqDto.getMemberVoucherId() + " cho thành viên: " + member.getId()));
             
             // Check voucher validity
             Voucher voucher = memberVoucher.getVoucher();
             LocalDateTime now = LocalDateTime.now();
             
             if (voucher.getValidFrom().isAfter(now) || voucher.getValidTo().isBefore(now)) {
-                throw new IllegalStateException("Voucher is not valid at this time");
+                throw new IllegalStateException("Voucher không hợp lệ tại thời điểm này");
             }
             
             if (!Boolean.TRUE.equals(voucher.getIsActive())) {
-                throw new IllegalStateException("Voucher is not active");
+                throw new IllegalStateException("Voucher không còn kích hoạt");
             }
             
             // Apply discount
@@ -175,7 +175,7 @@ public class OrderServiceImpl implements OrderService {
     @Transactional(readOnly = true)
     public ResponseDto getOrderById(Long id) {
         Order order = orderRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id) );
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã: " + id) );
         return new ResponseDto(orderMapper.toDto(order));
     }
 
@@ -183,7 +183,7 @@ public class OrderServiceImpl implements OrderService {
     @Transactional(readOnly = true)
     public ResponseDto getOrderByOrderNumber(String orderNumber) {
         Order order = orderRepository.findByOrderNumber(orderNumber)
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found with order number: " + orderNumber));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với số đơn hàng: " + orderNumber));
         return new ResponseDto(orderMapper.toDto(order));
     }
 
@@ -193,7 +193,7 @@ public class OrderServiceImpl implements OrderService {
         String userId = authenticationFacade.getCurrentUser().getId();
         // Find member by userId
         Member member = memberRepository.findByUserId(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
         
         PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdDate").descending());
         Page<Order> orderPage = orderRepository.findByMemberId(member.getId(), pageRequest);
@@ -216,7 +216,7 @@ public class OrderServiceImpl implements OrderService {
         String userId = authenticationFacade.getCurrentUser().getId();
         // Find member by userId
         Member member = memberRepository.findByUserId(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
         
         List<Order> orders = orderRepository.findByMemberIdAndStatus(member.getId(), status);
         List<OrderResDto> orderResDtos = orderMapper.toDtoList(orders);
@@ -227,7 +227,7 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public ResponseDto updateOrderStatus(Long id, OrderStatus newStatus) {
         Order order = orderRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã: " + id));
         
         // Skip if status is already the requested status (idempotent)
         if (newStatus.equals(order.getStatus())) {
@@ -251,7 +251,7 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public ResponseDto updatePaymentStatus(Long id, PaymentStatus newPaymentStatus) {
         Order order = orderRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã: " + id));
         
         // Skip if payment status is already the requested status (idempotent)
         if (newPaymentStatus.equals(order.getPaymentStatus())) {
@@ -268,7 +268,7 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public ResponseDto cancelOrder(Long id) {
         Order order = orderRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã: " + id));
         
         // If order used a voucher, update its status
         if (order.getMemberVoucher() != null) {
@@ -290,6 +290,17 @@ public class OrderServiceImpl implements OrderService {
         order.setStatus(OrderStatus.CANCELLED);
         orderRepository.save(order);
         
+        // Trigger refund if payment status is PAID
+        if (PaymentStatus.PAID.equals(order.getPaymentStatus())) {
+            try {
+                walletClient.refundOrder(id);
+            } catch (Exception e) {
+                // Log the error but don't prevent cancellation
+                // The refund can be retried later
+                // Consider creating a record in a retry table
+            }
+        }
+        
         return new ResponseDto("Đơn hàng đã được hủy thành công");
     }
 
@@ -297,7 +308,7 @@ public class OrderServiceImpl implements OrderService {
     public ResponseDto getAvailableTimeSlots(Long storeId, LocalDate date) {
         // Verify the store exists and get its data
         Store store = storeRepository.findById(storeId)
-                .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + storeId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + storeId));
         
         // Get the current date and time
         LocalDate today = LocalDate.now();
@@ -353,7 +364,7 @@ public class OrderServiceImpl implements OrderService {
     public ResponseDto getOrdersByStore(Long storeId, int page, int size) {
         // Check if store exists
         storeRepository.findById(storeId)
-                .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + storeId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + storeId));
         
         PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdDate").descending());
         Page<Order> orderPage = orderRepository.findByStoreId(storeId, pageRequest);
@@ -368,15 +379,15 @@ public class OrderServiceImpl implements OrderService {
         String userId = authenticationFacade.getCurrentUser().getId();
         // Find member by userId
         Member member = memberRepository.findByUserId(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Member not found with userId: " + userId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
         
         // Find store by id
         Store store = storeRepository.findById(cartToOrderReqDto.getStoreId())
-                .orElseThrow(() -> new ResourceNotFoundException("Store not found with id: " + cartToOrderReqDto.getStoreId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + cartToOrderReqDto.getStoreId()));
         
         // Get cart
         Cart cart = cartRepository.findByMemberId(member.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Cart not found for member"));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy giỏ hàng cho thành viên"));
         
         // Check if cart is empty
         if (cart.getItems() == null || cart.getItems().isEmpty()) {
@@ -426,19 +437,19 @@ public class OrderServiceImpl implements OrderService {
         if (cartToOrderReqDto.getMemberVoucherId() != null) {
             MemberVoucher memberVoucher = memberVoucherRepository.findByIdAndMemberIdAndStatus(
                     cartToOrderReqDto.getMemberVoucherId(), member.getId(), VoucherStatus.AVAILABLE)
-                    .orElseThrow(() -> new ResourceNotFoundException("Valid voucher not found with id: " + 
-                            cartToOrderReqDto.getMemberVoucherId() + " for member: " + member.getId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy voucher hợp lệ với mã: " + 
+                            cartToOrderReqDto.getMemberVoucherId() + " cho thành viên: " + member.getId()));
             
             // Check voucher validity
             Voucher voucher = memberVoucher.getVoucher();
             LocalDateTime now = LocalDateTime.now();
             
             if (voucher.getValidFrom().isAfter(now) || voucher.getValidTo().isBefore(now)) {
-                throw new BadRequestException("Voucher is not valid at this time");
+                throw new BadRequestException("Voucher không hợp lệ tại thời điểm này");
             }
             
             if (!Boolean.TRUE.equals(voucher.getIsActive())) {
-                throw new BadRequestException("Voucher is not active");
+                throw new BadRequestException("Voucher không còn kích hoạt");
             }
             
             // Apply discount
@@ -476,21 +487,21 @@ public class OrderServiceImpl implements OrderService {
     public ResponseDto processOrderPayment(Long orderId, String voucherCode) {
         // Find the order
         Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + orderId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã: " + orderId));
         
         // Check if order is already paid
         if (PaymentStatus.PAID.equals(order.getPaymentStatus())) {
-            throw new BadRequestException("Order is already paid");
+            throw new BadRequestException("Đơn hàng này đã được thanh toán");
         }
         
         // Check if order is cancelled
         if (OrderStatus.CANCELLED.equals(order.getStatus())) {
-            throw new BadRequestException("Cannot process payment for a cancelled order");
+            throw new BadRequestException("Không thể thanh toán cho đơn hàng đã bị hủy");
         }
         
         // Check if payment is already being processed
         if (PaymentStatus.PROCESSING.equals(order.getPaymentStatus())) {
-            throw new BadRequestException("Payment is already being processed");
+            throw new BadRequestException("Thanh toán đang được xử lý, vui lòng chờ");
         }
         
         try {
@@ -499,13 +510,14 @@ public class OrderServiceImpl implements OrderService {
 //                membershipClient.useVoucherByCode(voucherCode, order.getOrderNumber());
 //                // Re-fetch the order to get the updated total amount with discount
 //                order = orderRepository.findById(orderId)
-//                        .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + orderId));
+//                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã: " + orderId));
 //            }
             
             // 2. Process payment through wallet
             PaymentReqDto paymentReqDto = new PaymentReqDto();
             paymentReqDto.setOrderId(orderId);
-            paymentReqDto.setDescription("Payment for order: " + order.getOrderNumber());
+            paymentReqDto.setDescription("Thanh toán cho đơn hàng: " + order.getOrderNumber());
+            paymentReqDto.setTransactionId(UUID.randomUUID().toString());
             
             // Call wallet service to process payment
             try {
@@ -518,14 +530,14 @@ public class OrderServiceImpl implements OrderService {
                 order.setPaymentStatus(PaymentStatus.PROCESSING); // Mark as processing until Kafka confirms
                 orderRepository.save(order);
                 
-                return new ResponseDto("Payment is being processed for order: " + order.getOrderNumber());
+                return new ResponseDto("Đang xử lý thanh toán cho đơn hàng: " + order.getOrderNumber());
             } catch (Exception e) {
                 // Specific payment processing error
-                throw new BadRequestException("Payment processing error: " + e.getMessage());
+                throw new BadRequestException("Lỗi xử lý thanh toán: " + e.getMessage());
             }
         } catch (Exception e) {
             // Handle payment failure (general)
-            throw new BadRequestException("Payment failed: " + e.getMessage());
+            throw new BadRequestException("Thanh toán thất bại: " + e.getMessage());
         }
     }
     

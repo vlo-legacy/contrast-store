@@ -30,7 +30,7 @@ public class ProductOptionServiceImpl implements ProductOptionService {
     public ResponseDto createProductOption(ProductOptionReqDto productOptionReqDto) {
         // Verify product exists
         Product product = productRepository.findById(productOptionReqDto.getProductId())
-                .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + productOptionReqDto.getProductId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm với mã: " + productOptionReqDto.getProductId()));
         
         // Use mapper to create entity
         ProductOption productOption = productOptionMapper.toEntity(productOptionReqDto, product);
@@ -43,11 +43,11 @@ public class ProductOptionServiceImpl implements ProductOptionService {
     @Transactional
     public ResponseDto updateProductOption(Long id, ProductOptionReqDto productOptionReqDto) {
         ProductOption productOption = productOptionRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Product option not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tùy chọn sản phẩm với mã: " + id));
         
         // Verify product exists
         Product product = productRepository.findById(productOptionReqDto.getProductId())
-                .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + productOptionReqDto.getProductId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm với mã: " + productOptionReqDto.getProductId()));
         
         // Use mapper to update entity
         productOptionMapper.updateEntityFromDto(productOptionReqDto, productOption, product);
@@ -60,7 +60,7 @@ public class ProductOptionServiceImpl implements ProductOptionService {
     @Transactional(readOnly = true)
     public ResponseDto getProductOptionById(Long id) {
         ProductOption productOption = productOptionRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Product option not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tùy chọn sản phẩm với mã: " + id));
         return new ResponseDto(productOptionMapper.toDto(productOption));
     }
 
@@ -69,7 +69,7 @@ public class ProductOptionServiceImpl implements ProductOptionService {
     public ResponseDto getProductOptionsByProductId(Long productId) {
         // Verify product exists
         if (!productRepository.existsById(productId)) {
-            throw new ResourceNotFoundException("Product not found with id: " + productId);
+            throw new ResourceNotFoundException("Không tìm thấy sản phẩm với mã: " + productId);
         }
         
         List<ProductOption> productOptions = productOptionRepository.findByProductId(productId);
@@ -83,7 +83,7 @@ public class ProductOptionServiceImpl implements ProductOptionService {
     public ResponseDto getProductOptionsByProductIdAndType(Long productId, String optionType) {
         // Verify product exists
         if (!productRepository.existsById(productId)) {
-            throw new ResourceNotFoundException("Product not found with id: " + productId);
+            throw new ResourceNotFoundException("Không tìm thấy sản phẩm với mã: " + productId);
         }
         
         List<ProductOption> productOptions = productOptionRepository.findByProductIdAndOptionType(productId, optionType);
@@ -96,9 +96,9 @@ public class ProductOptionServiceImpl implements ProductOptionService {
     @Transactional
     public ResponseDto deleteProductOption(Long id) {
         if (!productOptionRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Product option not found with id: " + id);
+            throw new ResourceNotFoundException("Không tìm thấy tùy chọn sản phẩm với mã: " + id);
         }
         productOptionRepository.deleteById(id);
-        return new ResponseDto("Product option deleted successfully");
+        return new ResponseDto("Tùy chọn sản phẩm đã được xóa thành công");
     }
 } 

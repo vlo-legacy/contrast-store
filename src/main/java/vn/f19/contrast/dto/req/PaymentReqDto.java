@@ -10,4 +10,5 @@ import lombok.NoArgsConstructor;
 public class PaymentReqDto {
     private Long orderId;
     private String description;
+    private String transactionId;
 } 
