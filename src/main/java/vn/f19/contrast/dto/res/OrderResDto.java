@@ -4,6 +4,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import vn.f19.contrast.constant.OrderStatus;
+import vn.f19.contrast.constant.PaymentStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -46,13 +48,11 @@ public class OrderResDto {
     @Schema(description = "Tổng giá trị đơn hàng (VNĐ)", example = "158000")
     private BigDecimal totalAmount;
     
-    @Schema(description = "Trạng thái xử lý đơn hàng", example = "PENDING", 
-            allowableValues = {"PENDING", "PROCESSING", "COMPLETED", "CANCELLED"})
-    private String status;
+    @Schema(description = "Trạng thái xử lý đơn hàng", example = "PENDING")
+    private OrderStatus status;
     
-    @Schema(description = "Trạng thái thanh toán đơn hàng", example = "PENDING", 
-            allowableValues = {"PENDING", "PAID", "FAILED"})
-    private String paymentStatus;
+    @Schema(description = "Trạng thái thanh toán đơn hàng", example = "PENDING")
+    private PaymentStatus paymentStatus;
     
     @Schema(description = "Thời điểm tạo đơn hàng", example = "2023-06-15T10:30:00")
     private Date createdAt;

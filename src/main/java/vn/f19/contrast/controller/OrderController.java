@@ -13,6 +13,8 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import vn.f19.contrast.constant.OrderStatus;
+import vn.f19.contrast.constant.PaymentStatus;
 import vn.f19.contrast.dto.req.CartToOrderReqDto;
 import vn.f19.contrast.dto.req.OrderReqDto;
 import vn.f19.contrast.dto.res.OrderResDto;
@@ -118,7 +120,7 @@ public class OrderController {
     })
     public ResponseEntity<ResponseDto> getOrdersByStatus(
             @Parameter(description = "Trạng thái đơn hàng (PENDING, PROCESSING, COMPLETED, CANCELLED)", required = true)
-            @PathVariable String status) {
+            @PathVariable OrderStatus status) {
         return ResponseEntity.ok(orderService.getOrdersByStatus(status));
     }
 
@@ -132,11 +134,11 @@ public class OrderController {
     })
     public ResponseEntity<ResponseDto> getUserOrdersByStatus(
             @Parameter(description = "Trạng thái đơn hàng (PENDING, PROCESSING, COMPLETED, CANCELLED)", required = true)
-            @PathVariable String status) {
+            @PathVariable OrderStatus status) {
         return ResponseEntity.ok(orderService.getUserOrdersByStatus(status));
     }
 
-    @PatchMapping("/{id}/status")
+    @PatchMapping("/{id}/status/{status}")
     @Operation(summary = "Cập nhật trạng thái đơn hàng", description = "Cập nhật trạng thái đơn hàng theo ID")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Cập nhật trạng thái đơn hàng thành công",
@@ -147,12 +149,12 @@ public class OrderController {
     public ResponseEntity<ResponseDto> updateOrderStatus(
             @Parameter(description = "ID của đơn hàng cần cập nhật", required = true)
             @PathVariable Long id,
-            @Parameter(description = "Trạng thái mới (status: PENDING/PROCESSING/COMPLETED/CANCELLED)", required = true)
-            @RequestBody Map<String, String> request) {
-        return ResponseEntity.ok(orderService.updateOrderStatus(id, request.get("status")));
+            @Parameter(description = "Trạng thái mới (PENDING, PROCESSING, COMPLETED, CANCELLED)", required = true)
+            @PathVariable OrderStatus status) {
+        return ResponseEntity.ok(orderService.updateOrderStatus(id, status.name()));
     }
 
-    @PatchMapping("/{id}/payment-status")
+    @PatchMapping("/{id}/payment-status/{paymentStatus}")
     @Operation(summary = "Cập nhật trạng thái thanh toán", description = "Cập nhật trạng thái thanh toán của đơn hàng theo ID")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Cập nhật trạng thái thanh toán thành công",
@@ -163,9 +165,9 @@ public class OrderController {
     public ResponseEntity<ResponseDto> updatePaymentStatus(
             @Parameter(description = "ID của đơn hàng cần cập nhật", required = true)
             @PathVariable Long id,
-            @Parameter(description = "Trạng thái thanh toán mới (paymentStatus: PENDING/PAID/FAILED)", required = true)
-            @RequestBody Map<String, String> request) {
-        return ResponseEntity.ok(orderService.updatePaymentStatus(id, request.get("paymentStatus")));
+            @Parameter(description = "Trạng thái thanh toán mới (PENDING, PROCESSING, PAID, FAILED, REFUNDED)", required = true)
+            @PathVariable PaymentStatus paymentStatus) {
+        return ResponseEntity.ok(orderService.updatePaymentStatus(id, paymentStatus.name()));
     }
 
     @DeleteMapping("/{id}")

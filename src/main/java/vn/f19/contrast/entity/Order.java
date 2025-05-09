@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import vn.f19.contrast.constant.OrderStatus;
+import vn.f19.contrast.constant.PaymentStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -48,11 +50,13 @@ public class Order extends Audit {
     @Column(nullable = false)
     private BigDecimal totalAmount;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private String status; // PENDING, PROCESSING, COMPLETED, CANCELLED
+    private OrderStatus status;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private String paymentStatus; // PENDING, PAID, FAILED
+    private PaymentStatus paymentStatus;
 
     // Helper method to add an item to the order
     public void addItem(OrderItem item) {

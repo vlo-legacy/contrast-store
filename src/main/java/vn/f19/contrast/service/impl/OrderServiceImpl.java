@@ -7,6 +7,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.f19.contrast.constant.OrderStatus;
+import vn.f19.contrast.constant.PaymentStatus;
 import vn.f19.contrast.constant.VoucherStatus;
 import vn.f19.contrast.dto.req.CartToOrderReqDto;
 import vn.f19.contrast.dto.req.OrderItemReqDto;
@@ -68,8 +70,8 @@ public class OrderServiceImpl implements OrderService {
         order.setOrderNumber(generateOrderNumber());
         order.setMember(member);
         order.setStore(store);
-        order.setStatus("PENDING");
-        order.setPaymentStatus("PENDING");
+        order.setStatus(OrderStatus.PENDING);
+        order.setPaymentStatus(PaymentStatus.PENDING);
         order.setPickupTime(orderReqDto.getPickupTime());
         
         // Process order items
@@ -202,7 +204,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional(readOnly = true)
-    public ResponseDto getOrdersByStatus(String status) {
+    public ResponseDto getOrdersByStatus(OrderStatus status) {
         List<Order> orders = orderRepository.findByStatus(status);
         List<OrderResDto> orderResDtos = orderMapper.toDtoList(orders);
         return new ResponseDto(new GridResDto(orderResDtos.size(), orderResDtos));
@@ -210,7 +212,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional(readOnly = true)
-    public ResponseDto getUserOrdersByStatus(String status) {
+    public ResponseDto getUserOrdersByStatus(OrderStatus status) {
         String userId = authenticationFacade.getCurrentUser().getId();
         // Find member by userId
         Member member = memberRepository.findByUserId(userId)
@@ -223,23 +225,23 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional
-    public ResponseDto updateOrderStatus(Long id, String status) {
+    public ResponseDto updateOrderStatus(Long id, OrderStatus newStatus) {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
         
         // Skip if status is already the requested status (idempotent)
-        if (status.equals(order.getStatus())) {
+        if (newStatus.equals(order.getStatus())) {
             return new ResponseDto(orderMapper.toDto(order));
         }
         
         // Update voucher status if order is completed
-        if ("COMPLETED".equals(status) && order.getMemberVoucher() != null) {
+        if (OrderStatus.COMPLETED.equals(newStatus) && order.getMemberVoucher() != null) {
             MemberVoucher memberVoucher = order.getMemberVoucher();
             memberVoucher.setStatus(VoucherStatus.USED);
             memberVoucherRepository.save(memberVoucher);
         }
         
-        order.setStatus(status);
+        order.setStatus(newStatus);
         Order updatedOrder = orderRepository.save(order);
         
         return new ResponseDto(orderMapper.toDto(updatedOrder));
@@ -247,16 +249,16 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional
-    public ResponseDto updatePaymentStatus(Long id, String paymentStatus) {
+    public ResponseDto updatePaymentStatus(Long id, PaymentStatus newPaymentStatus) {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
         
         // Skip if payment status is already the requested status (idempotent)
-        if (paymentStatus.equals(order.getPaymentStatus())) {
+        if (newPaymentStatus.equals(order.getPaymentStatus())) {
             return new ResponseDto(orderMapper.toDto(order));
         }
         
-        order.setPaymentStatus(paymentStatus);
+        order.setPaymentStatus(newPaymentStatus);
         Order updatedOrder = orderRepository.save(order);
         
         return new ResponseDto(orderMapper.toDto(updatedOrder));
@@ -285,7 +287,7 @@ public class OrderServiceImpl implements OrderService {
             memberVoucherRepository.save(memberVoucher);
         }
         
-        order.setStatus("CANCELLED");
+        order.setStatus(OrderStatus.CANCELLED);
         orderRepository.save(order);
         
         return new ResponseDto("Đơn hàng đã được hủy thành công");
@@ -386,8 +388,8 @@ public class OrderServiceImpl implements OrderService {
         order.setOrderNumber(generateOrderNumber());
         order.setMember(member);
         order.setStore(store);
-        order.setStatus("PENDING");
-        order.setPaymentStatus("PENDING");
+        order.setStatus(OrderStatus.PENDING);
+        order.setPaymentStatus(PaymentStatus.PENDING);
         order.setPickupTime(cartToOrderReqDto.getPickupTime());
         
         // Convert cart items to order items
@@ -477,18 +479,28 @@ public class OrderServiceImpl implements OrderService {
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + orderId));
         
         // Check if order is already paid
-        if ("PAID".equals(order.getPaymentStatus())) {
+        if (PaymentStatus.PAID.equals(order.getPaymentStatus())) {
             throw new BadRequestException("Order is already paid");
         }
         
+        // Check if order is cancelled
+        if (OrderStatus.CANCELLED.equals(order.getStatus())) {
+            throw new BadRequestException("Cannot process payment for a cancelled order");
+        }
+        
+        // Check if payment is already being processed
+        if (PaymentStatus.PROCESSING.equals(order.getPaymentStatus())) {
+            throw new BadRequestException("Payment is already being processed");
+        }
+        
         try {
-            // 1. If voucher code is provided, use it first
-            if (voucherCode != null && !voucherCode.isEmpty()) {
-                membershipClient.useVoucherByCode(voucherCode, order.getOrderNumber());
-                // Re-fetch the order to get the updated total amount with discount
-                order = orderRepository.findById(orderId)
-                        .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + orderId));
-            }
+//            // 1. If voucher code is provided, use it first
+//            if (voucherCode != null && !voucherCode.isEmpty()) {
+//                membershipClient.useVoucherByCode(voucherCode, order.getOrderNumber());
+//                // Re-fetch the order to get the updated total amount with discount
+//                order = orderRepository.findById(orderId)
+//                        .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + orderId));
+//            }
             
             // 2. Process payment through wallet
             PaymentReqDto paymentReqDto = new PaymentReqDto();
@@ -503,7 +515,7 @@ public class OrderServiceImpl implements OrderService {
                 // A. Through Kafka event callback (primary method)
                 // B. Immediately here as a fallback (in case Kafka event takes time)
                 // Note: The updatePaymentStatus method ensures we don't duplicate status changes
-                order.setPaymentStatus("PROCESSING"); // Mark as processing until Kafka confirms
+                order.setPaymentStatus(PaymentStatus.PROCESSING); // Mark as processing until Kafka confirms
                 orderRepository.save(order);
                 
                 return new ResponseDto("Payment is being processed for order: " + order.getOrderNumber());
@@ -520,5 +532,33 @@ public class OrderServiceImpl implements OrderService {
     // Helper methods
     private String generateOrderNumber() {
         return LocalDateTime.now().getYear() + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto getOrdersByStatus(String statusStr) {
+        OrderStatus status = OrderStatus.fromString(statusStr);
+        return getOrdersByStatus(status);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto getUserOrdersByStatus(String statusStr) {
+        OrderStatus status = OrderStatus.fromString(statusStr);
+        return getUserOrdersByStatus(status);
+    }
+
+    @Override
+    @Transactional
+    public ResponseDto updateOrderStatus(Long id, String statusStr) {
+        OrderStatus status = OrderStatus.fromString(statusStr);
+        return updateOrderStatus(id, status);
+    }
+
+    @Override
+    @Transactional
+    public ResponseDto updatePaymentStatus(Long id, String paymentStatusStr) {
+        PaymentStatus paymentStatus = PaymentStatus.fromString(paymentStatusStr);
+        return updatePaymentStatus(id, paymentStatus);
     }
 } 
