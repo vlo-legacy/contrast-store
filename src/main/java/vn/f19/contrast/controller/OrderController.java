@@ -101,7 +101,7 @@ public class OrderController {
             @ApiResponse(responseCode = "404", description = "Không tìm thấy người dùng"),
             @ApiResponse(responseCode = "500", description = "Lỗi server")
     })
-    public ResponseEntity<ResponseDto> getUserOrders(
+    public ResponseEntity<ResponseDto> getUserOrders (
             @Parameter(description = "Số trang (bắt đầu từ 0)")
             @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Số lượng đơn hàng mỗi trang")
@@ -216,5 +216,22 @@ public class OrderController {
             @Parameter(description = "Số lượng đơn hàng mỗi trang")
             @RequestParam(defaultValue = "10") int size) {
         return ResponseEntity.ok(orderService.getOrdersByStore(storeId, page, size));
+    }
+
+    @PostMapping("/{id}/payment")
+    @Operation(summary = "Thanh toán đơn hàng", description = "Xử lý thanh toán đơn hàng thông qua ví điện tử và sử dụng voucher (nếu có)")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Thanh toán thành công",
+                    content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ResponseDto.class))}),
+            @ApiResponse(responseCode = "400", description = "Lỗi thanh toán hoặc đơn hàng đã được thanh toán"),
+            @ApiResponse(responseCode = "404", description = "Không tìm thấy đơn hàng"),
+            @ApiResponse(responseCode = "500", description = "Lỗi server")
+    })
+    public ResponseEntity<ResponseDto> processPayment(
+            @Parameter(description = "ID của đơn hàng cần thanh toán", required = true)
+            @PathVariable Long id,
+            @Parameter(description = "Mã voucher (nếu có)")
+            @RequestParam(required = false) String voucherCode) {
+        return ResponseEntity.ok(orderService.processOrderPayment(id, voucherCode));
     }
 } 

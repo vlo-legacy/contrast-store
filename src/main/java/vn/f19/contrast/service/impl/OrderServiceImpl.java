@@ -11,6 +11,7 @@ import vn.f19.contrast.constant.VoucherStatus;
 import vn.f19.contrast.dto.req.CartToOrderReqDto;
 import vn.f19.contrast.dto.req.OrderItemReqDto;
 import vn.f19.contrast.dto.req.OrderReqDto;
+import vn.f19.contrast.dto.req.PaymentReqDto;
 import vn.f19.contrast.dto.res.*;
 import vn.f19.contrast.entity.*;
 import vn.f19.contrast.exception.BadRequestException;
@@ -20,6 +21,8 @@ import vn.f19.contrast.repository.*;
 import vn.f19.contrast.service.IAuthenticationFacade;
 import vn.f19.contrast.service.OrderService;
 import vn.f19.contrast.service.CartService;
+import vn.f19.contrast.client.WalletClient;
+import vn.f19.contrast.client.MembershipClient;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -45,6 +48,8 @@ public class OrderServiceImpl implements OrderService {
     private final MemberVoucherRepository memberVoucherRepository;
     private final CartRepository cartRepository;
     private final CartService cartService;
+    private final WalletClient walletClient;
+    private final MembershipClient membershipClient;
 
     @Override
     @Transactional
@@ -222,6 +227,11 @@ public class OrderServiceImpl implements OrderService {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
         
+        // Skip if status is already the requested status (idempotent)
+        if (status.equals(order.getStatus())) {
+            return new ResponseDto(orderMapper.toDto(order));
+        }
+        
         // Update voucher status if order is completed
         if ("COMPLETED".equals(status) && order.getMemberVoucher() != null) {
             MemberVoucher memberVoucher = order.getMemberVoucher();
@@ -240,6 +250,11 @@ public class OrderServiceImpl implements OrderService {
     public ResponseDto updatePaymentStatus(Long id, String paymentStatus) {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
+        
+        // Skip if payment status is already the requested status (idempotent)
+        if (paymentStatus.equals(order.getPaymentStatus())) {
+            return new ResponseDto(orderMapper.toDto(order));
+        }
         
         order.setPaymentStatus(paymentStatus);
         Order updatedOrder = orderRepository.save(order);
@@ -452,6 +467,54 @@ public class OrderServiceImpl implements OrderService {
         cartService.clearCart();
         
         return new ResponseDto(orderMapper.toDto(savedOrder));
+    }
+    
+    @Override
+    @Transactional
+    public ResponseDto processOrderPayment(Long orderId, String voucherCode) {
+        // Find the order
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + orderId));
+        
+        // Check if order is already paid
+        if ("PAID".equals(order.getPaymentStatus())) {
+            throw new BadRequestException("Order is already paid");
+        }
+        
+        try {
+            // 1. If voucher code is provided, use it first
+            if (voucherCode != null && !voucherCode.isEmpty()) {
+                membershipClient.useVoucherByCode(voucherCode, order.getOrderNumber());
+                // Re-fetch the order to get the updated total amount with discount
+                order = orderRepository.findById(orderId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + orderId));
+            }
+            
+            // 2. Process payment through wallet
+            PaymentReqDto paymentReqDto = new PaymentReqDto();
+            paymentReqDto.setOrderId(orderId);
+            paymentReqDto.setDescription("Payment for order: " + order.getOrderNumber());
+            
+            // Call wallet service to process payment
+            try {
+                walletClient.createPayment(paymentReqDto);
+                
+                // 3. There are two ways order status gets updated:
+                // A. Through Kafka event callback (primary method)
+                // B. Immediately here as a fallback (in case Kafka event takes time)
+                // Note: The updatePaymentStatus method ensures we don't duplicate status changes
+                order.setPaymentStatus("PROCESSING"); // Mark as processing until Kafka confirms
+                orderRepository.save(order);
+                
+                return new ResponseDto("Payment is being processed for order: " + order.getOrderNumber());
+            } catch (Exception e) {
+                // Specific payment processing error
+                throw new BadRequestException("Payment processing error: " + e.getMessage());
+            }
+        } catch (Exception e) {
+            // Handle payment failure (general)
+            throw new BadRequestException("Payment failed: " + e.getMessage());
+        }
     }
     
     // Helper methods

@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Date;
 import java.util.List;
 
 @Data
@@ -43,8 +44,8 @@ public class OrderItemResDto {
     private String specialInstructions;
     
     @Schema(description = "Thời điểm tạo mục đơn hàng", example = "2023-06-15T10:30:00")
-    private LocalDateTime createdAt;
+    private Date createdAt;
     
     @Schema(description = "Thời điểm cập nhật mục đơn hàng gần nhất", example = "2023-06-15T10:30:00")
-    private LocalDateTime updatedAt;
+    private Date updatedAt;
 } 

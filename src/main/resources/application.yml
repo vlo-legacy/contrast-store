@@ -18,6 +18,13 @@ spring:
           issuer-uri: http://192.168.24.101:8081/realms/contrast
   main:
     allow-circular-references: true
+  kafka:
+    bootstrap-servers: 192.168.24.101:9092
+    consumer:
+      group-id: contrast-store
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
 minio:
   url: http://192.168.24.101:9000
   accessKey: 600cMQlpE1fE98Ffrzik
@@ -34,3 +41,12 @@ springdoc:
     path: /api-docs
 file:
   endpoint: /v1/file
+service:
+  wallet:
+    url: http://localhost:8089
+  membership:
+    url: http://localhost:8090
+
+kafka:
+  topic:
+    payment-success: Payment-Success-Test
