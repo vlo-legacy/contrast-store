@@ -183,7 +183,7 @@ public class ProductController {
     
     @PostMapping("/search")
     @Operation(summary = "Tìm kiếm sản phẩm nâng cao", 
-            description = "Tìm kiếm sản phẩm theo nhiều tiêu chí: danh mục, cửa hàng, từ khóa. Hỗ trợ nhóm theo danh mục với số lượng sản phẩm giới hạn cho mỗi danh mục.")
+            description = "Tìm kiếm sản phẩm theo nhiều tiêu chí: danh mục (hỗ trợ nhiều danh mục), cửa hàng, từ khóa. Hỗ trợ nhóm theo danh mục với số lượng sản phẩm giới hạn cho mỗi danh mục.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Tìm kiếm sản phẩm thành công",
                     content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ResponseDto.class))}),

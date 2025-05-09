@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import java.util.List;
 
 @Data
 @NoArgsConstructor
@@ -11,8 +12,8 @@ import lombok.NoArgsConstructor;
 @Schema(description = "Thông tin yêu cầu tìm kiếm sản phẩm")
 public class ProductSearchReqDto {
     
-    @Schema(description = "Mã danh mục sản phẩm", example = "coffee")
-    private String categoryCode;
+    @Schema(description = "Danh sách mã danh mục sản phẩm", example = "[\"coffee\", \"tea\"]")
+    private List<String> categoryCodes;
     
     @Schema(description = "ID của cửa hàng", example = "1")
     private Long storeId;

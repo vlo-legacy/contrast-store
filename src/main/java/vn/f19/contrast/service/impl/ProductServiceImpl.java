@@ -470,7 +470,8 @@ public class ProductServiceImpl implements ProductService {
     public ResponseDto searchProductsWithCriteria(ProductSearchReqDto searchReqDto) {
         // If grouping by category is requested
         if (Boolean.TRUE.equals(searchReqDto.getGroupByCategory())) {
-            return getProductsGroupedByCategory(
+            return getProductsGroupedByCategories(
+                searchReqDto.getCategoryCodes(),
                 searchReqDto.getStoreId(), 
                 searchReqDto.getKeyword(), 
                 searchReqDto.getProductsPerCategory());
@@ -482,23 +483,95 @@ public class ProductServiceImpl implements ProductService {
         
         PageRequest pageRequest = PageRequest.of(page, size, Sort.by("name").ascending());
         Page<Product> productPage;
+        List<Product> productList = new ArrayList<>();
         
-        // Case 1: All criteria provided (category, store, keyword)
-        if (searchReqDto.getCategoryCode() != null && searchReqDto.getStoreId() != null && searchReqDto.getKeyword() != null) {
-            Category category = categoryService.findCategoryByCode(searchReqDto.getCategoryCode());
+        boolean hasMultipleCategories = searchReqDto.getCategoryCodes() != null && !searchReqDto.getCategoryCodes().isEmpty() && searchReqDto.getCategoryCodes().size() > 1;
+        
+        // Case for multiple categories
+        if (hasMultipleCategories) {
+            // For multiple categories, we need to combine results
+            List<Category> categories = new ArrayList<>();
+            for (String code : searchReqDto.getCategoryCodes()) {
+                try {
+                    Category category = categoryService.findCategoryByCode(code);
+                    categories.add(category);
+                } catch (ResourceNotFoundException e) {
+                    log.warn("Không tìm thấy danh mục với mã: {}", code);
+                    // Continue with the next category if one is not found
+                }
+            }
+            
+            if (categories.isEmpty()) {
+                throw new ResourceNotFoundException("Không tìm thấy danh mục nào hợp lệ");
+            }
+            
+            if (searchReqDto.getStoreId() != null && searchReqDto.getKeyword() != null) {
+                Store store = storeRepository.findById(searchReqDto.getStoreId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + searchReqDto.getStoreId()));
+                
+                for (Category category : categories) {
+                    Page<Product> tempPage = productRepository.findByCategoryAndStoreAndNameContainingIgnoreCase(
+                            category, store, searchReqDto.getKeyword(), PageRequest.of(0, Integer.MAX_VALUE));
+                    productList.addAll(tempPage.getContent());
+                }
+            } else if (searchReqDto.getStoreId() != null) {
+                Store store = storeRepository.findById(searchReqDto.getStoreId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + searchReqDto.getStoreId()));
+                
+                for (Category category : categories) {
+                    Page<Product> tempPage = productRepository.findByCategoryAndStore(
+                            category, store, PageRequest.of(0, Integer.MAX_VALUE));
+                    productList.addAll(tempPage.getContent());
+                }
+            } else if (searchReqDto.getKeyword() != null) {
+                for (Category category : categories) {
+                    Page<Product> tempPage = productRepository.findByCategoryAndNameContainingIgnoreCase(
+                            category, searchReqDto.getKeyword(), PageRequest.of(0, Integer.MAX_VALUE));
+                    productList.addAll(tempPage.getContent());
+                }
+            } else {
+                for (Category category : categories) {
+                    Page<Product> tempPage = productRepository.findByCategory(
+                            category, PageRequest.of(0, Integer.MAX_VALUE));
+                    productList.addAll(tempPage.getContent());
+                }
+            }
+            
+            // Manual pagination for combined results
+            int totalSize = productList.size();
+            int fromIndex = page * size;
+            int toIndex = Math.min(fromIndex + size, totalSize);
+            
+            List<Product> pagedProducts = fromIndex < totalSize 
+                    ? productList.subList(fromIndex, toIndex) 
+                    : new ArrayList<>();
+            
+            List<ProductResDto> productResDtos = productMapper.toDtoList(pagedProducts);
+            return new ResponseDto(new GridResDto(totalSize, productResDtos));
+        }
+        
+        // Single category or other cases
+        // Check if a single category is provided
+        String singleCategoryCode = searchReqDto.getCategoryCodes() != null && !searchReqDto.getCategoryCodes().isEmpty() 
+                ? searchReqDto.getCategoryCodes().get(0) 
+                : null;
+        
+        // Case 1: Single category, store, and keyword provided
+        if (singleCategoryCode != null && searchReqDto.getStoreId() != null && searchReqDto.getKeyword() != null) {
+            Category category = categoryService.findCategoryByCode(singleCategoryCode);
             Store store = storeRepository.findById(searchReqDto.getStoreId())
                     .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + searchReqDto.getStoreId()));
             
             productPage = productRepository.findByCategoryAndStoreAndNameContainingIgnoreCase(
                     category, store, searchReqDto.getKeyword(), pageRequest);
         }
-        // Case 2: Category and store provided
-        else if (searchReqDto.getCategoryCode() != null && searchReqDto.getStoreId() != null) {
-            return getProductsByCategoryCodeAndStoreId(searchReqDto.getCategoryCode(), searchReqDto.getStoreId(), page, size);
+        // Case 2: Single category and store provided
+        else if (singleCategoryCode != null && searchReqDto.getStoreId() != null) {
+            return getProductsByCategoryCodeAndStoreId(singleCategoryCode, searchReqDto.getStoreId(), page, size);
         }
-        // Case 3: Category and keyword provided
-        else if (searchReqDto.getCategoryCode() != null && searchReqDto.getKeyword() != null) {
-            Category category = categoryService.findCategoryByCode(searchReqDto.getCategoryCode());
+        // Case 3: Single category and keyword provided
+        else if (singleCategoryCode != null && searchReqDto.getKeyword() != null) {
+            Category category = categoryService.findCategoryByCode(singleCategoryCode);
             productPage = productRepository.findByCategoryAndNameContainingIgnoreCase(
                     category, searchReqDto.getKeyword(), pageRequest);
         }
@@ -506,9 +579,9 @@ public class ProductServiceImpl implements ProductService {
         else if (searchReqDto.getStoreId() != null && searchReqDto.getKeyword() != null) {
             return searchProductsByStoreId(searchReqDto.getKeyword(), searchReqDto.getStoreId(), page, size);
         }
-        // Case 5: Only category provided
-        else if (searchReqDto.getCategoryCode() != null) {
-            return getProductsByCategoryCode(searchReqDto.getCategoryCode(), page, size);
+        // Case 5: Only single category provided
+        else if (singleCategoryCode != null) {
+            return getProductsByCategoryCode(singleCategoryCode, page, size);
         }
         // Case 6: Only store provided
         else if (searchReqDto.getStoreId() != null) {
@@ -530,11 +603,36 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional(readOnly = true)
     public ResponseDto getProductsGroupedByCategory(Long storeId, String keyword, Integer productsPerCategory) {
+        return getProductsGroupedByCategories(null, storeId, keyword, productsPerCategory);
+    }
+    
+    @Transactional(readOnly = true)
+    public ResponseDto getProductsGroupedByCategories(List<String> categoryCodes, Long storeId, String keyword, Integer productsPerCategory) {
         // Default limit if not provided
         int limit = productsPerCategory != null ? productsPerCategory : 5;
         
-        // Get all active categories
-        List<Category> categories = categoryRepository.findAllByIsActiveTrue();
+        // Get categories based on input
+        List<Category> categories;
+        if (categoryCodes != null && !categoryCodes.isEmpty()) {
+            categories = new ArrayList<>();
+            for (String code : categoryCodes) {
+                try {
+                    Category category = categoryService.findCategoryByCode(code);
+                    categories.add(category);
+                } catch (ResourceNotFoundException e) {
+                    log.warn("Không tìm thấy danh mục với mã: {}", code);
+                    // Continue with the next category if one is not found
+                }
+            }
+            
+            if (categories.isEmpty()) {
+                throw new ResourceNotFoundException("Không tìm thấy danh mục nào hợp lệ");
+            }
+        } else {
+            // Get all active categories if no specific codes provided
+            categories = categoryRepository.findAllByIsActiveTrue();
+        }
+        
         List<CategoryProductsResDto> result = new ArrayList<>();
         
         for (Category category : categories) {
