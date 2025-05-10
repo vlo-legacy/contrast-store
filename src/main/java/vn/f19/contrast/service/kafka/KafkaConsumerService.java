@@ -39,7 +39,7 @@ public class KafkaConsumerService {
                 orderService.updatePaymentStatus(paymentDto.getOrderId(), "PAID");
                 
                 // Update order status to PROCESSING
-                orderService.updateOrderStatus(paymentDto.getOrderId(), "PROCESSING");
+                //orderService.updateOrderStatus(paymentDto.getOrderId(), "PROCESSING");
                 
                 log.info("Successfully processed payment for order ID: {}", paymentDto.getOrderId());
             } else {
