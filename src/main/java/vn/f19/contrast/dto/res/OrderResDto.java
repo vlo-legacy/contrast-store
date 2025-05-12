@@ -27,6 +27,9 @@ public class OrderResDto {
     @Schema(description = "ID của thành viên đặt hàng", example = "123")
     private Long memberId;
     
+    @Schema(description = "ID người dùng", example = "auth0|123456789")
+    private String userId;
+    
     @Schema(description = "ID của cửa hàng", example = "1")
     private Long storeId;
     

@@ -37,6 +37,7 @@ public abstract class OrderMapper {
     @Mapping(target = "id", source = "id")
     @Mapping(target = "orderNumber", source = "orderNumber")
     @Mapping(target = "memberId", source = "member.id")
+    @Mapping(target = "userId", source = "member.userId")
     @Mapping(target = "storeId", source = "store.id")
     @Mapping(target = "memberVoucherId", source = "memberVoucher.id")
     @Mapping(target = "voucherCode", source = "memberVoucher.code")
