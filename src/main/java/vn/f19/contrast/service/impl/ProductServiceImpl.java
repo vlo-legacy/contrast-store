@@ -480,121 +480,34 @@ public class ProductServiceImpl implements ProductService {
         // Default pagination if not provided
         int page = searchReqDto.getPage() != null ? searchReqDto.getPage() : 0;
         int size = searchReqDto.getSize() != null ? searchReqDto.getSize() : 10;
+        PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdDate").descending());
         
-        PageRequest pageRequest = PageRequest.of(page, size, Sort.by("name").ascending());
-        Page<Product> productPage;
-        List<Product> productList = new ArrayList<>();
-        
-        boolean hasMultipleCategories = searchReqDto.getCategoryCodes() != null && !searchReqDto.getCategoryCodes().isEmpty() && searchReqDto.getCategoryCodes().size() > 1;
-        
-        // Case for multiple categories
-        if (hasMultipleCategories) {
-            // For multiple categories, we need to combine results
-            List<Category> categories = new ArrayList<>();
+        // Convert category codes to category IDs for the native query
+        List<Long> categoryIds = null;
+        if (searchReqDto.getCategoryCodes() != null && !searchReqDto.getCategoryCodes().isEmpty()) {
+            categoryIds = new ArrayList<>();
             for (String code : searchReqDto.getCategoryCodes()) {
                 try {
                     Category category = categoryService.findCategoryByCode(code);
-                    categories.add(category);
+                    categoryIds.add(category.getId());
                 } catch (ResourceNotFoundException e) {
                     log.warn("Không tìm thấy danh mục với mã: {}", code);
                     // Continue with the next category if one is not found
                 }
             }
             
-            if (categories.isEmpty()) {
+            if (categoryIds.isEmpty()) {
                 throw new ResourceNotFoundException("Không tìm thấy danh mục nào hợp lệ");
             }
-            
-            if (searchReqDto.getStoreId() != null && searchReqDto.getKeyword() != null) {
-                Store store = storeRepository.findById(searchReqDto.getStoreId())
-                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + searchReqDto.getStoreId()));
-                
-                for (Category category : categories) {
-                    Page<Product> tempPage = productRepository.findByCategoryAndStoreAndNameContainingIgnoreCase(
-                            category, store, searchReqDto.getKeyword(), PageRequest.of(0, Integer.MAX_VALUE));
-                    productList.addAll(tempPage.getContent());
-                }
-            } else if (searchReqDto.getStoreId() != null) {
-                Store store = storeRepository.findById(searchReqDto.getStoreId())
-                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + searchReqDto.getStoreId()));
-                
-                for (Category category : categories) {
-                    Page<Product> tempPage = productRepository.findByCategoryAndStore(
-                            category, store, PageRequest.of(0, Integer.MAX_VALUE));
-                    productList.addAll(tempPage.getContent());
-                }
-            } else if (searchReqDto.getKeyword() != null) {
-                for (Category category : categories) {
-                    Page<Product> tempPage = productRepository.findByCategoryAndNameContainingIgnoreCase(
-                            category, searchReqDto.getKeyword(), PageRequest.of(0, Integer.MAX_VALUE));
-                    productList.addAll(tempPage.getContent());
-                }
-            } else {
-                for (Category category : categories) {
-                    Page<Product> tempPage = productRepository.findByCategory(
-                            category, PageRequest.of(0, Integer.MAX_VALUE));
-                    productList.addAll(tempPage.getContent());
-                }
-            }
-            
-            // Manual pagination for combined results
-            int totalSize = productList.size();
-            int fromIndex = page * size;
-            int toIndex = Math.min(fromIndex + size, totalSize);
-            
-            List<Product> pagedProducts = fromIndex < totalSize 
-                    ? productList.subList(fromIndex, toIndex) 
-                    : new ArrayList<>();
-            
-            List<ProductResDto> productResDtos = productMapper.toDtoList(pagedProducts);
-            return new ResponseDto(new GridResDto(totalSize, productResDtos));
         }
         
-        // Single category or other cases
-        // Check if a single category is provided
-        String singleCategoryCode = searchReqDto.getCategoryCodes() != null && !searchReqDto.getCategoryCodes().isEmpty() 
-                ? searchReqDto.getCategoryCodes().get(0) 
-                : null;
-        
-        // Case 1: Single category, store, and keyword provided
-        if (singleCategoryCode != null && searchReqDto.getStoreId() != null && searchReqDto.getKeyword() != null) {
-            Category category = categoryService.findCategoryByCode(singleCategoryCode);
-            Store store = storeRepository.findById(searchReqDto.getStoreId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + searchReqDto.getStoreId()));
-            
-            productPage = productRepository.findByCategoryAndStoreAndNameContainingIgnoreCase(
-                    category, store, searchReqDto.getKeyword(), pageRequest);
-        }
-        // Case 2: Single category and store provided
-        else if (singleCategoryCode != null && searchReqDto.getStoreId() != null) {
-            return getProductsByCategoryCodeAndStoreId(singleCategoryCode, searchReqDto.getStoreId(), page, size);
-        }
-        // Case 3: Single category and keyword provided
-        else if (singleCategoryCode != null && searchReqDto.getKeyword() != null) {
-            Category category = categoryService.findCategoryByCode(singleCategoryCode);
-            productPage = productRepository.findByCategoryAndNameContainingIgnoreCase(
-                    category, searchReqDto.getKeyword(), pageRequest);
-        }
-        // Case 4: Store and keyword provided
-        else if (searchReqDto.getStoreId() != null && searchReqDto.getKeyword() != null) {
-            return searchProductsByStoreId(searchReqDto.getKeyword(), searchReqDto.getStoreId(), page, size);
-        }
-        // Case 5: Only single category provided
-        else if (singleCategoryCode != null) {
-            return getProductsByCategoryCode(singleCategoryCode, page, size);
-        }
-        // Case 6: Only store provided
-        else if (searchReqDto.getStoreId() != null) {
-            return getProductsByStoreId(searchReqDto.getStoreId(), page, size);
-        }
-        // Case 7: Only keyword provided
-        else if (searchReqDto.getKeyword() != null) {
-            return searchProducts(searchReqDto.getKeyword(), page, size);
-        }
-        // Case 8: No criteria provided, return all products
-        else {
-            return getAllProducts(page, size);
-        }
+        // Use the native query to search products
+        Page<Product> productPage = productRepository.searchProductsWithNativeQuery(
+            categoryIds, 
+            searchReqDto.getStoreId(),
+            searchReqDto.getKeyword(),
+            pageRequest
+        );
         
         List<ProductResDto> productResDtos = productMapper.toDtoList(productPage.getContent());
         return new ResponseDto(new GridResDto(productPage.getTotalElements(), productResDtos));
@@ -636,36 +549,45 @@ public class ProductServiceImpl implements ProductService {
         List<CategoryProductsResDto> result = new ArrayList<>();
         
         for (Category category : categories) {
-            PageRequest pageRequest = PageRequest.of(0, limit, Sort.by("createdDate").descending());
-            Page<Product> productPage;
-            
-            // Filter products based on parameters
-            if (storeId != null && keyword != null) {
-                Store store = storeRepository.findById(storeId)
-                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + storeId));
-                productPage = productRepository.findByCategoryAndStoreAndNameContainingIgnoreCase(
-                        category, store, keyword, pageRequest);
-            } else if (storeId != null) {
-                Store store = storeRepository.findById(storeId)
-                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + storeId));
-                productPage = productRepository.findByCategoryAndStore(category, store, pageRequest);
-            } else if (keyword != null) {
-                productPage = productRepository.findByCategoryAndNameContainingIgnoreCase(
-                        category, keyword, pageRequest);
-            } else {
-                productPage = productRepository.findByCategory(category, pageRequest);
-            }
+            // Use native query with limit for better performance
+            List<Product> products = productRepository.findProductsByCategoryWithLimit(
+                category.getId(),
+                storeId,
+                keyword,
+                limit
+            );
             
             // Only include categories with products
-            if (productPage.getTotalElements() > 0) {
-                List<ProductResDto> productResDtos = productMapper.toDtoList(productPage.getContent());
+            if (!products.isEmpty()) {
+                List<ProductResDto> productResDtos = productMapper.toDtoList(products);
                 
                 CategoryProductsResDto categoryProducts = new CategoryProductsResDto();
                 categoryProducts.setCategoryCode(category.getCode());
                 categoryProducts.setCategoryName(category.getName());
                 categoryProducts.setProducts(productResDtos);
-                categoryProducts.setTotalProducts(productPage.getTotalElements());
                 
+                // Count total products in this category matching the criteria
+                long totalProducts = products.size();
+                if (products.size() >= limit) {
+                    // If we hit the limit, we need to get the actual count
+                    PageRequest pageRequest = PageRequest.of(0, 1);
+                    Page<Product> countPage;
+                    if (storeId != null && keyword != null) {
+                        countPage = productRepository.findByCategoryAndStoreAndNameContainingIgnoreCase(
+                                category, storeRepository.findById(storeId).orElse(null), keyword, pageRequest);
+                    } else if (storeId != null) {
+                        countPage = productRepository.findByCategoryAndStore(
+                                category, storeRepository.findById(storeId).orElse(null), pageRequest);
+                    } else if (keyword != null) {
+                        countPage = productRepository.findByCategoryAndNameContainingIgnoreCase(
+                                category, keyword, pageRequest);
+                    } else {
+                        countPage = productRepository.findByCategory(category, pageRequest);
+                    }
+                    totalProducts = countPage.getTotalElements();
+                }
+                
+                categoryProducts.setTotalProducts(totalProducts);
                 result.add(categoryProducts);
             }
         }

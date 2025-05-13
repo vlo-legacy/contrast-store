@@ -3,6 +3,8 @@ package vn.f19.contrast.repository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import vn.f19.contrast.entity.Category;
 import vn.f19.contrast.entity.Product;
@@ -26,4 +28,39 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     Page<Product> findByCategoryAndNameContainingIgnoreCase(Category category, String name, Pageable pageable);
     Page<Product> findByCategoryAndStoreAndNameContainingIgnoreCase(Category category, Store store, String name, Pageable pageable);
     Optional<Product> findByCode(String code);
+    
+    @Query(value = 
+        "SELECT p.* FROM products p " +
+        "JOIN categories c ON p.category_id = c.id " +
+        "WHERE (:categoryIds IS NULL OR c.id IN (:categoryIds)) " +
+        "AND (:storeId IS NULL OR p.store_id = :storeId) " +
+        "AND (:keyword IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
+        "ORDER BY p.created_date DESC",
+        countQuery = 
+        "SELECT COUNT(*) FROM products p " +
+        "JOIN categories c ON p.category_id = c.id " +
+        "WHERE (:categoryIds IS NULL OR c.id IN (:categoryIds)) " +
+        "AND (:storeId IS NULL OR p.store_id = :storeId) " +
+        "AND (:keyword IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%')))",
+        nativeQuery = true)
+    Page<Product> searchProductsWithNativeQuery(
+        @Param("categoryIds") List<Long> categoryIds,
+        @Param("storeId") Long storeId,
+        @Param("keyword") String keyword,
+        Pageable pageable);
+        
+    @Query(value = 
+        "SELECT p.* FROM products p " +
+        "JOIN categories c ON p.category_id = c.id " +
+        "WHERE c.id = :categoryId " +
+        "AND (:storeId IS NULL OR p.store_id = :storeId) " +
+        "AND (:keyword IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
+        "ORDER BY p.created_date DESC " +
+        "LIMIT :limit",
+        nativeQuery = true)
+    List<Product> findProductsByCategoryWithLimit(
+        @Param("categoryId") Long categoryId,
+        @Param("storeId") Long storeId,
+        @Param("keyword") String keyword,
+        @Param("limit") int limit);
 } 
