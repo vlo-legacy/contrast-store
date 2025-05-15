@@ -486,6 +486,7 @@ public class ProductServiceImpl implements ProductService {
         
         // Convert category codes to category IDs for the native query
         List<Long> categoryIds = null;
+        boolean categoryIdsEmpty = true;
         if (searchReqDto.getCategoryCodes() != null && !searchReqDto.getCategoryCodes().isEmpty()) {
             categoryIds = new ArrayList<>();
             for (String code : searchReqDto.getCategoryCodes()) {
@@ -501,11 +502,13 @@ public class ProductServiceImpl implements ProductService {
             if (categoryIds.isEmpty()) {
                 throw new ResourceNotFoundException("Không tìm thấy danh mục nào hợp lệ");
             }
+            categoryIdsEmpty = false;
         }
         
         // Use the native query to search products
         Page<Product> productPage = productRepository.searchProductsWithNativeQuery(
             categoryIds, 
+            categoryIdsEmpty,
             searchReqDto.getStoreId(),
             searchReqDto.getKeyword(),
             pageRequest

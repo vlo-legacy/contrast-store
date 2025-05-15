@@ -32,19 +32,20 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query(value = 
         "SELECT p.* FROM products p " +
         "JOIN categories c ON p.category_id = c.id " +
-        "WHERE (:categoryIds IS NULL OR c.id IN (:categoryIds)) " +
+        "WHERE (:categoryIdsEmpty = true OR c.id IN (:categoryIds)) " +
         "AND (:storeId IS NULL OR p.store_id = :storeId) " +
         "AND (:keyword IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
         "ORDER BY p.created_date DESC",
         countQuery = 
         "SELECT COUNT(*) FROM products p " +
         "JOIN categories c ON p.category_id = c.id " +
-        "WHERE (:categoryIds IS NULL OR c.id IN (:categoryIds)) " +
+        "WHERE (:categoryIdsEmpty = true OR c.id IN (:categoryIds)) " +
         "AND (:storeId IS NULL OR p.store_id = :storeId) " +
         "AND (:keyword IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%')))",
         nativeQuery = true)
     Page<Product> searchProductsWithNativeQuery(
         @Param("categoryIds") List<Long> categoryIds,
+        @Param("categoryIdsEmpty") boolean categoryIdsEmpty,
         @Param("storeId") Long storeId,
         @Param("keyword") String keyword,
         Pageable pageable);
