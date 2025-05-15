@@ -24,5 +24,6 @@ public class NotifyDto {
         this.message = StringUtils.defaultIfBlank(String.format("Mã đơn hàng: %s", order.getOrderNumber()), "");
         this.type = NotifyType.ORDER;
         this.objectId = order.getId();
+        this.userId = order.getCreatedBy();
     }
 }
