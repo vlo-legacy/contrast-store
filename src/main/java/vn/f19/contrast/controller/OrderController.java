@@ -236,4 +236,19 @@ public class OrderController {
             @RequestParam(required = false) String voucherCode) {
         return ResponseEntity.ok(orderService.processOrderPayment(id, voucherCode));
     }
+
+    @PostMapping("/reorder/{id}")
+    @Operation(summary = "Đặt lại đơn hàng", description = "Tạo đơn hàng mới dựa trên đơn hàng đã tồn tại")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "201", description = "Tạo lại đơn hàng thành công",
+                    content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ResponseDto.class))}),
+            @ApiResponse(responseCode = "404", description = "Không tìm thấy đơn hàng gốc"),
+            @ApiResponse(responseCode = "500", description = "Lỗi server")
+    })
+    public ResponseEntity<ResponseDto> reorder(
+            @Parameter(description = "ID của đơn hàng cần đặt lại", required = true)
+            @PathVariable Long id) {
+        ResponseDto response = orderService.reorder(id);
+        return new ResponseEntity<>(response, HttpStatus.CREATED);
+    }
 } 

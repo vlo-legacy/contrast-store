@@ -76,11 +76,13 @@ public class CartServiceImpl implements CartService {
                     CartItem newItem = new CartItem();
                     newItem.setCart(cart);
                     newItem.setProduct(product);
+                    newItem.setQuantity(0); // Initialize quantity to 0 for new items
                     return newItem;
                 });
         
         // Update item fields
-        cartItem.setQuantity(cartItemReqDto.getQuantity());
+        // If item exists, add the quantity instead of replacing it
+        cartItem.setQuantity(cartItem.getQuantity() + cartItemReqDto.getQuantity());
         
         // Get product price (applying discount if applicable)
         BigDecimal unitPrice = Boolean.TRUE.equals(product.getIsDiscounted()) && product.getDiscountedPrice() != null
@@ -88,7 +90,11 @@ public class CartServiceImpl implements CartService {
                 : product.getPrice();
         
         cartItem.setUnitPrice(unitPrice);
-        cartItem.setSpecialInstructions(cartItemReqDto.getSpecialInstructions());
+        
+        // Only update special instructions if they are provided
+        if (cartItemReqDto.getSpecialInstructions() != null && !cartItemReqDto.getSpecialInstructions().isEmpty()) {
+            cartItem.setSpecialInstructions(cartItemReqDto.getSpecialInstructions());
+        }
         
         // Process selected options
         BigDecimal optionsPrice = BigDecimal.ZERO;
@@ -105,7 +111,7 @@ public class CartServiceImpl implements CartService {
         }
         
         // Calculate total price for this item
-        BigDecimal itemTotal = unitPrice.add(optionsPrice).multiply(BigDecimal.valueOf(cartItemReqDto.getQuantity()));
+        BigDecimal itemTotal = unitPrice.add(optionsPrice).multiply(BigDecimal.valueOf(cartItem.getQuantity()));
         cartItem.setTotalPrice(itemTotal);
         
         // Add to cart if new item

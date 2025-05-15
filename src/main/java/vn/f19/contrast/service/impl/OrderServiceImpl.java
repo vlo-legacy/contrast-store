@@ -579,7 +579,79 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional
     public ResponseDto updatePaymentStatus(Long id, String paymentStatusStr) {
-        PaymentStatus paymentStatus = PaymentStatus.fromString(paymentStatusStr);
-        return updatePaymentStatus(id, paymentStatus);
+        try {
+            PaymentStatus paymentStatus = PaymentStatus.valueOf(paymentStatusStr.toUpperCase());
+            return updatePaymentStatus(id, paymentStatus);
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException("Trạng thái thanh toán không hợp lệ: " + paymentStatusStr);
+        }
+    }
+
+    @Override
+    @Transactional
+    public ResponseDto reorder(Long orderId) {
+        // Get current user
+        String userId = authenticationFacade.getCurrentUser().getId();
+        Member member = memberRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
+                
+        // Find the original order
+        Order originalOrder = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã: " + orderId));
+        
+        // Create a new order with the same store
+        Order newOrder = new Order();
+        newOrder.setOrderNumber(generateOrderNumber());
+        newOrder.setMember(member);
+        newOrder.setStore(originalOrder.getStore());
+        newOrder.setStatus(OrderStatus.PENDING);
+        newOrder.setPaymentStatus(PaymentStatus.PENDING);
+        
+        // Copy all items from original order
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        
+        for (OrderItem originalItem : originalOrder.getItems()) {
+            OrderItem newItem = new OrderItem();
+            
+            // Copy product information
+            newItem.setProduct(originalItem.getProduct());
+            newItem.setQuantity(originalItem.getQuantity());
+            newItem.setUnitPrice(originalItem.getUnitPrice());
+            newItem.setTotalPrice(originalItem.getTotalPrice());
+            newItem.setSpecialInstructions(originalItem.getSpecialInstructions());
+            
+            // Copy selected options
+            if (originalItem.getSelectedOptions() != null && !originalItem.getSelectedOptions().isEmpty()) {
+                newItem.setSelectedOptions(new ArrayList<>(originalItem.getSelectedOptions()));
+            } else {
+                newItem.setSelectedOptions(new ArrayList<>());
+            }
+            
+            // Add to new order
+            newOrder.addItem(newItem);
+            
+            // Add to total order amount
+            totalAmount = totalAmount.add(newItem.getTotalPrice());
+        }
+        
+        newOrder.setTotalAmount(totalAmount);
+        newOrder.setDiscountAmount(BigDecimal.ZERO); // No voucher applied for reorders initially
+        
+        // Save the new order
+        Order savedOrder = orderRepository.save(newOrder);
+        
+//        // Send notification about the new order
+//        try {
+//            NotifyDto notifyDto = new NotifyDto();
+//            notifyDto.setUserId(userId);
+//            notifyDto.setTitle("Đơn hàng mới đã được tạo");
+//            notifyDto.setBody("Đơn hàng " + savedOrder.getOrderNumber() + " đã được tạo thành công.");
+//            kafkaProducerService.sendNotification(notifyDto);
+//        } catch (Exception e) {
+//            // Log error but don't fail the order creation
+//            System.err.println("Failed to send notification: " + e.getMessage());
+//        }
+        
+        return new ResponseDto(orderMapper.toDto(savedOrder));
     }
 } 

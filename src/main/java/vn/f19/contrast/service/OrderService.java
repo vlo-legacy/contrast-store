@@ -35,4 +35,5 @@ public interface OrderService {
     ResponseDto getAvailableTimeSlots(Long storeId, LocalDate date);
     ResponseDto getOrdersByStore(Long storeId, int page, int size);
     ResponseDto processOrderPayment(Long orderId, String voucherCode);
+    ResponseDto reorder(Long orderId);
 }
