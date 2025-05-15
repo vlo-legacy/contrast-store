@@ -386,6 +386,9 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public ResponseDto createOrderFromCart(CartToOrderReqDto cartToOrderReqDto) {
         String userId = authenticationFacade.getCurrentUser().getId();
+        // Get user details from authentication
+        String userFullName = authenticationFacade.getCurrentUser().getFullName();
+        
         // Find member by userId
         Member member = memberRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
@@ -488,7 +491,11 @@ public class OrderServiceImpl implements OrderService {
         // Clear the cart after successful order creation
         cartService.clearCart();
 
-        return new ResponseDto(orderMapper.toDto(savedOrder));
+        // Get DTO and override the member full name from authentication
+        OrderResDto orderResDto = orderMapper.toDto(savedOrder);
+        orderResDto.setMemberFullName(userFullName);
+
+        return new ResponseDto(orderResDto);
     }
 
     @Override
