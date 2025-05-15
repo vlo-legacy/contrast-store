@@ -1,40 +1,43 @@
 package vn.f19.contrast.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.f19.contrast.client.MembershipClient;
+import vn.f19.contrast.client.WalletClient;
 import vn.f19.contrast.constant.OrderStatus;
 import vn.f19.contrast.constant.PaymentStatus;
 import vn.f19.contrast.constant.VoucherStatus;
+import vn.f19.contrast.dto.NotifyDto;
 import vn.f19.contrast.dto.req.CartToOrderReqDto;
 import vn.f19.contrast.dto.req.OrderItemReqDto;
 import vn.f19.contrast.dto.req.OrderReqDto;
 import vn.f19.contrast.dto.req.PaymentReqDto;
-import vn.f19.contrast.dto.res.*;
+import vn.f19.contrast.dto.res.GridResDto;
+import vn.f19.contrast.dto.res.OrderResDto;
+import vn.f19.contrast.dto.res.ResponseDto;
+import vn.f19.contrast.dto.res.TimeSlotResDto;
 import vn.f19.contrast.entity.*;
 import vn.f19.contrast.exception.BadRequestException;
 import vn.f19.contrast.exception.ResourceNotFoundException;
 import vn.f19.contrast.mapper.OrderMapper;
 import vn.f19.contrast.repository.*;
+import vn.f19.contrast.service.CartService;
 import vn.f19.contrast.service.IAuthenticationFacade;
 import vn.f19.contrast.service.OrderService;
-import vn.f19.contrast.service.CartService;
-import vn.f19.contrast.client.WalletClient;
-import vn.f19.contrast.client.MembershipClient;
+import vn.f19.contrast.service.kafka.KafkaProducerService;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.time.LocalDateTime;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -52,6 +55,7 @@ public class OrderServiceImpl implements OrderService {
     private final CartService cartService;
     private final WalletClient walletClient;
     private final MembershipClient membershipClient;
+    private final KafkaProducerService kafkaProducerService;
 
     @Override
     @Transactional
@@ -60,11 +64,11 @@ public class OrderServiceImpl implements OrderService {
         // Find member by userId
         Member member = memberRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
-        
+
         // Find store by id
         Store store = storeRepository.findById(orderReqDto.getStoreId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + orderReqDto.getStoreId()));
-        
+
         // Create order
         Order order = new Order();
         order.setOrderNumber(generateOrderNumber());
@@ -73,89 +77,89 @@ public class OrderServiceImpl implements OrderService {
         order.setStatus(OrderStatus.PENDING);
         order.setPaymentStatus(PaymentStatus.PENDING);
         order.setPickupTime(orderReqDto.getPickupTime());
-        
+
         // Process order items
         BigDecimal totalAmount = BigDecimal.ZERO;
-        
+
         for (OrderItemReqDto itemReqDto : orderReqDto.getItems()) {
             // Verify product exists
             Product product = productRepository.findById(itemReqDto.getProductId())
                     .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm với mã: " + itemReqDto.getProductId()));
-            
+
             // Create order item
             OrderItem orderItem = new OrderItem();
             orderItem.setProduct(product);
             orderItem.setQuantity(itemReqDto.getQuantity());
             orderItem.setSpecialInstructions(itemReqDto.getSpecialInstructions());
-            
+
             // Get product price (applying discount if applicable)
             BigDecimal unitPrice = Boolean.TRUE.equals(product.getIsDiscounted()) && product.getDiscountedPrice() != null
                     ? product.getDiscountedPrice()
                     : product.getPrice();
-            
+
             orderItem.setUnitPrice(unitPrice);
-            
+
             // Process selected options
             BigDecimal optionsPrice = BigDecimal.ZERO;
             if (itemReqDto.getSelectedOptions() != null && !itemReqDto.getSelectedOptions().isEmpty()) {
                 // Create a new list for selected options instead of sharing the reference
                 orderItem.setSelectedOptions(new ArrayList<>(itemReqDto.getSelectedOptions()));
-                
+
                 // Calculate additional price from options
                 for (Long optionId : itemReqDto.getSelectedOptions()) {
                     ProductOption option = productOptionRepository.findById(optionId)
                             .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tùy chọn sản phẩm với mã: " + optionId));
-                    
+
                     optionsPrice = optionsPrice.add(option.getAdditionalPrice());
                 }
             } else {
                 orderItem.setSelectedOptions(new ArrayList<>());
             }
-            
+
             // Calculate total price for this item
             BigDecimal itemTotal = unitPrice.add(optionsPrice).multiply(BigDecimal.valueOf(itemReqDto.getQuantity()));
             orderItem.setTotalPrice(itemTotal);
-            
+
             // Add to order
             order.addItem(orderItem);
-            
+
             // Add to total order amount
             totalAmount = totalAmount.add(itemTotal);
         }
-        
+
         order.setTotalAmount(totalAmount);
-        
+
         // Process voucher if provided
         if (orderReqDto.getMemberVoucherId() != null) {
             MemberVoucher memberVoucher = memberVoucherRepository.findByIdAndMemberIdAndStatus(
-                    orderReqDto.getMemberVoucherId(), member.getId(), VoucherStatus.AVAILABLE)
-                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy voucher hợp lệ với mã: " + 
+                            orderReqDto.getMemberVoucherId(), member.getId(), VoucherStatus.AVAILABLE)
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy voucher hợp lệ với mã: " +
                             orderReqDto.getMemberVoucherId() + " cho thành viên: " + member.getId()));
-            
+
             // Check voucher validity
             Voucher voucher = memberVoucher.getVoucher();
             LocalDateTime now = LocalDateTime.now();
-            
+
             if (voucher.getValidFrom().isAfter(now) || voucher.getValidTo().isBefore(now)) {
                 throw new IllegalStateException("Voucher không hợp lệ tại thời điểm này");
             }
-            
+
             if (!Boolean.TRUE.equals(voucher.getIsActive())) {
                 throw new IllegalStateException("Voucher không còn kích hoạt");
             }
-            
+
             // Apply discount
             BigDecimal discountAmount = BigDecimal.valueOf(voucher.getDiscountAmount());
-            
+
             // Ensure discount doesn't exceed total
             if (discountAmount.compareTo(totalAmount) > 0) {
                 discountAmount = totalAmount;
             }
-            
+
             order.setDiscountAmount(discountAmount);
             order.setTotalAmount(totalAmount.subtract(discountAmount));
             order.setMemberVoucher(memberVoucher);
-            
+
             // Mark voucher as reserved for this order
             memberVoucher.setStatus(VoucherStatus.RESERVED);
             memberVoucher.setUsedDate(now);
@@ -164,10 +168,10 @@ public class OrderServiceImpl implements OrderService {
         } else {
             order.setDiscountAmount(BigDecimal.ZERO);
         }
-        
+
         // Save order
         Order savedOrder = orderRepository.save(order);
-        
+
         return new ResponseDto(orderMapper.toDto(savedOrder));
     }
 
@@ -175,7 +179,7 @@ public class OrderServiceImpl implements OrderService {
     @Transactional(readOnly = true)
     public ResponseDto getOrderById(Long id) {
         Order order = orderRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã: " + id) );
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã: " + id));
         return new ResponseDto(orderMapper.toDto(order));
     }
 
@@ -194,10 +198,10 @@ public class OrderServiceImpl implements OrderService {
         // Find member by userId
         Member member = memberRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
-        
+
         PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdDate").descending());
         Page<Order> orderPage = orderRepository.findByMemberId(member.getId(), pageRequest);
-        
+
         List<OrderResDto> orderResDtos = orderMapper.toDtoList(orderPage.getContent());
         return new ResponseDto(new GridResDto(orderPage.getTotalElements(), orderResDtos));
     }
@@ -217,7 +221,7 @@ public class OrderServiceImpl implements OrderService {
         // Find member by userId
         Member member = memberRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
-        
+
         List<Order> orders = orderRepository.findByMemberIdAndStatus(member.getId(), status);
         List<OrderResDto> orderResDtos = orderMapper.toDtoList(orders);
         return new ResponseDto(new GridResDto(orderResDtos.size(), orderResDtos));
@@ -228,22 +232,27 @@ public class OrderServiceImpl implements OrderService {
     public ResponseDto updateOrderStatus(Long id, OrderStatus newStatus) {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã: " + id));
-        
+
         // Skip if status is already the requested status (idempotent)
         if (newStatus.equals(order.getStatus())) {
             return new ResponseDto(orderMapper.toDto(order));
         }
-        
+
         // Update voucher status if order is completed
         if (OrderStatus.COMPLETED.equals(newStatus) && order.getMemberVoucher() != null) {
             MemberVoucher memberVoucher = order.getMemberVoucher();
             memberVoucher.setStatus(VoucherStatus.USED);
             memberVoucherRepository.save(memberVoucher);
         }
-        
+
         order.setStatus(newStatus);
         Order updatedOrder = orderRepository.save(order);
-        
+
+        NotifyDto notifyDto = new NotifyDto(order);
+        if (StringUtils.isNotBlank(notifyDto.getUserId())) {
+            kafkaProducerService.sendNotify(notifyDto);
+        }
+
         return new ResponseDto(orderMapper.toDto(updatedOrder));
     }
 
@@ -252,15 +261,15 @@ public class OrderServiceImpl implements OrderService {
     public ResponseDto updatePaymentStatus(Long id, PaymentStatus newPaymentStatus) {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã: " + id));
-        
+
         // Skip if payment status is already the requested status (idempotent)
         if (newPaymentStatus.equals(order.getPaymentStatus())) {
             return new ResponseDto(orderMapper.toDto(order));
         }
-        
+
         order.setPaymentStatus(newPaymentStatus);
         Order updatedOrder = orderRepository.save(order);
-        
+
         return new ResponseDto(orderMapper.toDto(updatedOrder));
     }
 
@@ -269,11 +278,11 @@ public class OrderServiceImpl implements OrderService {
     public ResponseDto cancelOrder(Long id) {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã: " + id));
-        
+
         // If order used a voucher, update its status
         if (order.getMemberVoucher() != null) {
             MemberVoucher memberVoucher = order.getMemberVoucher();
-            
+
             // If the voucher was only reserved (not yet used), set it back to available
             if (VoucherStatus.RESERVED.equals(memberVoucher.getStatus())) {
                 memberVoucher.setStatus(VoucherStatus.AVAILABLE);
@@ -281,15 +290,15 @@ public class OrderServiceImpl implements OrderService {
                 // If voucher was already used, mark it as canceled
                 memberVoucher.setStatus(VoucherStatus.CANCELED);
             }
-            
+
             memberVoucher.setUsedDate(null);
             memberVoucher.setUsageReference(null);
             memberVoucherRepository.save(memberVoucher);
         }
-        
+
         order.setStatus(OrderStatus.CANCELLED);
         orderRepository.save(order);
-        
+
         // Trigger refund if payment status is PAID
         if (PaymentStatus.PAID.equals(order.getPaymentStatus())) {
             try {
@@ -300,7 +309,7 @@ public class OrderServiceImpl implements OrderService {
                 // Consider creating a record in a retry table
             }
         }
-        
+
         return new ResponseDto("Đơn hàng đã được hủy thành công");
     }
 
@@ -309,70 +318,70 @@ public class OrderServiceImpl implements OrderService {
         // Verify the store exists and get its data
         Store store = storeRepository.findById(storeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + storeId));
-        
+
         // Get the current date and time
         LocalDate today = LocalDate.now();
         LocalDateTime now = LocalDateTime.now();
-        
+
         // Define time slots (each slot is 15 minutes)
         List<TimeSlotResDto> timeSlots = new ArrayList<>();
-        
+
         // Parse store hours from the Store entity
         LocalTime openTime;
         LocalTime closeTime;
-        
+
         try {
             // Parse the opening hours (expected format "HH:mm")
-            openTime = store.getOpenHours() != null ? 
-                    LocalTime.parse(store.getOpenHours()) : 
+            openTime = store.getOpenHours() != null ?
+                    LocalTime.parse(store.getOpenHours()) :
                     LocalTime.of(8, 0); // Default if not specified
-                    
+
             // Parse the closing hours (expected format "HH:mm")
-            closeTime = store.getCloseHours() != null ? 
-                    LocalTime.parse(store.getCloseHours()) : 
+            closeTime = store.getCloseHours() != null ?
+                    LocalTime.parse(store.getCloseHours()) :
                     LocalTime.of(22, 0); // Default if not specified
         } catch (Exception e) {
             // Handle parsing error by using default hours
             openTime = LocalTime.of(8, 0);
             closeTime = LocalTime.of(22, 0);
         }
-        
+
         // Generate time slots in 15-minute intervals
         for (LocalTime time = openTime; time.isBefore(closeTime); time = time.plusMinutes(15)) {
             LocalTime endTime = time.plusMinutes(15);
-            
+
             // Check availability
             boolean isAvailable = true;
-            
+
             // If the slot is for today and it's already past, mark as unavailable
             if (date.equals(today) && (time.isBefore(now.toLocalTime()) || time.equals(now.toLocalTime()))) {
                 isAvailable = false;
             }
-            
+
             // Here we could also check the number of existing orders for this time slot
             // and mark as unavailable if it exceeds the store capacity
             // This would require a query to count orders by store ID and time slot
-            
+
             timeSlots.add(new TimeSlotResDto(time, endTime, isAvailable));
         }
-        
+
         return new ResponseDto(timeSlots);
     }
-    
+
     @Override
     @Transactional(readOnly = true)
     public ResponseDto getOrdersByStore(Long storeId, int page, int size) {
         // Check if store exists
         storeRepository.findById(storeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + storeId));
-        
+
         PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdDate").descending());
         Page<Order> orderPage = orderRepository.findByStoreId(storeId, pageRequest);
-        
+
         List<OrderResDto> orderResDtos = orderMapper.toDtoList(orderPage.getContent());
         return new ResponseDto(new GridResDto(orderPage.getTotalElements(), orderResDtos));
     }
-    
+
     @Override
     @Transactional
     public ResponseDto createOrderFromCart(CartToOrderReqDto cartToOrderReqDto) {
@@ -380,20 +389,20 @@ public class OrderServiceImpl implements OrderService {
         // Find member by userId
         Member member = memberRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
-        
+
         // Find store by id
         Store store = storeRepository.findById(cartToOrderReqDto.getStoreId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + cartToOrderReqDto.getStoreId()));
-        
+
         // Get cart
         Cart cart = cartRepository.findByMemberId(member.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy giỏ hàng cho thành viên"));
-        
+
         // Check if cart is empty
         if (cart.getItems() == null || cart.getItems().isEmpty()) {
             throw new BadRequestException("Giỏ hàng trống, không thể tạo đơn hàng");
         }
-        
+
         // Create order
         Order order = new Order();
         order.setOrderNumber(generateOrderNumber());
@@ -402,13 +411,13 @@ public class OrderServiceImpl implements OrderService {
         order.setStatus(OrderStatus.PENDING);
         order.setPaymentStatus(PaymentStatus.PENDING);
         order.setPickupTime(cartToOrderReqDto.getPickupTime());
-        
+
         // Convert cart items to order items
         BigDecimal totalAmount = BigDecimal.ZERO;
-        
+
         for (CartItem cartItem : cart.getItems()) {
             Product product = cartItem.getProduct();
-            
+
             // Create order item
             OrderItem orderItem = new OrderItem();
             orderItem.setProduct(product);
@@ -416,54 +425,54 @@ public class OrderServiceImpl implements OrderService {
             orderItem.setSpecialInstructions(cartItem.getSpecialInstructions());
             orderItem.setUnitPrice(cartItem.getUnitPrice());
             orderItem.setTotalPrice(cartItem.getTotalPrice());
-            
+
             // Create a new list for selected options instead of sharing the reference
             if (cartItem.getSelectedOptions() != null && !cartItem.getSelectedOptions().isEmpty()) {
                 orderItem.setSelectedOptions(new ArrayList<>(cartItem.getSelectedOptions()));
             } else {
                 orderItem.setSelectedOptions(new ArrayList<>());
             }
-            
+
             // Add to order
             order.addItem(orderItem);
-            
+
             // Add to total order amount
             totalAmount = totalAmount.add(cartItem.getTotalPrice());
         }
-        
+
         order.setTotalAmount(totalAmount);
-        
+
         // Process voucher if provided
         if (cartToOrderReqDto.getMemberVoucherId() != null) {
             MemberVoucher memberVoucher = memberVoucherRepository.findByIdAndMemberIdAndStatus(
-                    cartToOrderReqDto.getMemberVoucherId(), member.getId(), VoucherStatus.AVAILABLE)
-                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy voucher hợp lệ với mã: " + 
+                            cartToOrderReqDto.getMemberVoucherId(), member.getId(), VoucherStatus.AVAILABLE)
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy voucher hợp lệ với mã: " +
                             cartToOrderReqDto.getMemberVoucherId() + " cho thành viên: " + member.getId()));
-            
+
             // Check voucher validity
             Voucher voucher = memberVoucher.getVoucher();
             LocalDateTime now = LocalDateTime.now();
-            
+
             if (voucher.getValidFrom().isAfter(now) || voucher.getValidTo().isBefore(now)) {
                 throw new BadRequestException("Voucher không hợp lệ tại thời điểm này");
             }
-            
+
             if (!Boolean.TRUE.equals(voucher.getIsActive())) {
                 throw new BadRequestException("Voucher không còn kích hoạt");
             }
-            
+
             // Apply discount
             BigDecimal discountAmount = BigDecimal.valueOf(voucher.getDiscountAmount());
-            
+
             // Ensure discount doesn't exceed total
             if (discountAmount.compareTo(totalAmount) > 0) {
                 discountAmount = totalAmount;
             }
-            
+
             order.setDiscountAmount(discountAmount);
             order.setTotalAmount(totalAmount.subtract(discountAmount));
             order.setMemberVoucher(memberVoucher);
-            
+
             // Mark voucher as reserved for this order
             memberVoucher.setStatus(VoucherStatus.RESERVED);
             memberVoucher.setUsedDate(now);
@@ -472,38 +481,38 @@ public class OrderServiceImpl implements OrderService {
         } else {
             order.setDiscountAmount(BigDecimal.ZERO);
         }
-        
+
         // Save order
         Order savedOrder = orderRepository.save(order);
-        
+
         // Clear the cart after successful order creation
         cartService.clearCart();
-        
+
         return new ResponseDto(orderMapper.toDto(savedOrder));
     }
-    
+
     @Override
     @Transactional
     public ResponseDto processOrderPayment(Long orderId, String voucherCode) {
         // Find the order
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã: " + orderId));
-        
+
         // Check if order is already paid
         if (PaymentStatus.PAID.equals(order.getPaymentStatus())) {
             throw new BadRequestException("Đơn hàng này đã được thanh toán");
         }
-        
+
         // Check if order is cancelled
         if (OrderStatus.CANCELLED.equals(order.getStatus())) {
             throw new BadRequestException("Không thể thanh toán cho đơn hàng đã bị hủy");
         }
-        
+
         // Check if payment is already being processed
         if (PaymentStatus.PROCESSING.equals(order.getPaymentStatus())) {
             throw new BadRequestException("Thanh toán đang được xử lý, vui lòng chờ");
         }
-        
+
         try {
 //            // 1. If voucher code is provided, use it first
 //            if (voucherCode != null && !voucherCode.isEmpty()) {
@@ -512,24 +521,24 @@ public class OrderServiceImpl implements OrderService {
 //                order = orderRepository.findById(orderId)
 //                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã: " + orderId));
 //            }
-            
+
             // 2. Process payment through wallet
             PaymentReqDto paymentReqDto = new PaymentReqDto();
             paymentReqDto.setOrderId(orderId);
             paymentReqDto.setDescription("Thanh toán cho đơn hàng: " + order.getOrderNumber());
             paymentReqDto.setTransactionId(UUID.randomUUID().toString());
-            
+
             // Call wallet service to process payment
             try {
                 walletClient.createPayment(paymentReqDto);
-                
+
                 // 3. There are two ways order status gets updated:
                 // A. Through Kafka event callback (primary method)
                 // B. Immediately here as a fallback (in case Kafka event takes time)
                 // Note: The updatePaymentStatus method ensures we don't duplicate status changes
                 order.setPaymentStatus(PaymentStatus.PROCESSING); // Mark as processing until Kafka confirms
                 orderRepository.save(order);
-                
+
                 return new ResponseDto("Đang xử lý thanh toán cho đơn hàng: " + order.getOrderNumber());
             } catch (Exception e) {
                 // Specific payment processing error
@@ -540,7 +549,7 @@ public class OrderServiceImpl implements OrderService {
             throw new BadRequestException("Thanh toán thất bại: " + e.getMessage());
         }
     }
-    
+
     // Helper methods
     private String generateOrderNumber() {
         return LocalDateTime.now().getYear() + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
