@@ -13,4 +13,9 @@ public interface MembershipClient {
     ResponseEntity<?> useVoucherByCode(
             @PathVariable String code, 
             @RequestParam(required = false) String reference);
+            
+    @PatchMapping("/v1/membership/members/reduce-tier/{userId}")
+    ResponseEntity<?> reduceMemberTier(
+            @PathVariable String userId,
+            @RequestParam(required = false) String reason);
 } 

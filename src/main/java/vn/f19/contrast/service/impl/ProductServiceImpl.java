@@ -11,6 +11,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import vn.f19.contrast.constant.Constant;
 import vn.f19.contrast.dto.req.ProductReqDto;
 import vn.f19.contrast.dto.req.ProductSearchReqDto;
 import vn.f19.contrast.dto.res.GridResDto;
@@ -478,8 +479,8 @@ public class ProductServiceImpl implements ProductService {
         }
         
         // Default pagination if not provided
-        int page = searchReqDto.getPage() != null ? searchReqDto.getPage() : 0;
-        int size = searchReqDto.getSize() != null ? searchReqDto.getSize() : 10;
+        int page = searchReqDto.getPage() != null ? searchReqDto.getPage() : Constant.PAGE.DEFAULT_PAGE_NUMBER;
+        int size = searchReqDto.getSize() != null ? searchReqDto.getSize() : Constant.PAGE.DEFAULT_SIZE;
         PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdDate").descending());
         
         // Convert category codes to category IDs for the native query

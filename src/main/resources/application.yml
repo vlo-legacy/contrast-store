@@ -47,6 +47,12 @@ service:
   membership:
     url: http://localhost:8090
 
+contrast:
+  services:
+    membership:
+      url: http://localhost:8090
+      api-key: ${MEMBERSHIP_API_KEY:membership-service-api-key}
+
 kafka:
   topic:
     payment-success: Payment-Success-Test
