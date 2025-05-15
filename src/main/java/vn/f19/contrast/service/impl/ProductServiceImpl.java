@@ -481,7 +481,8 @@ public class ProductServiceImpl implements ProductService {
         // Default pagination if not provided
         int page = searchReqDto.getPage() != null ? searchReqDto.getPage() : Constant.PAGE.DEFAULT_PAGE_NUMBER;
         int size = searchReqDto.getSize() != null ? searchReqDto.getSize() : Constant.PAGE.DEFAULT_SIZE;
-        PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdDate").descending());
+        // Don't include sorting here as it's already in the native query
+        PageRequest pageRequest = PageRequest.of(page, size);
         
         // Convert category codes to category IDs for the native query
         List<Long> categoryIds = null;
