@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.f19.contrast.constant.OrderStatus;
 import vn.f19.contrast.constant.PaymentStatus;
 import vn.f19.contrast.constant.VoucherStatus;
+import vn.f19.contrast.dto.NotifyDto;
 import vn.f19.contrast.dto.req.CartToOrderReqDto;
 import vn.f19.contrast.dto.req.OrderItemReqDto;
 import vn.f19.contrast.dto.req.OrderReqDto;
@@ -25,6 +26,7 @@ import vn.f19.contrast.service.OrderService;
 import vn.f19.contrast.service.CartService;
 import vn.f19.contrast.client.WalletClient;
 import vn.f19.contrast.client.MembershipClient;
+import vn.f19.contrast.service.kafka.KafkaProducerService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -52,6 +54,7 @@ public class OrderServiceImpl implements OrderService {
     private final CartService cartService;
     private final WalletClient walletClient;
     private final MembershipClient membershipClient;
+    private final KafkaProducerService kafkaProducerService;
 
     @Override
     @Transactional
@@ -243,6 +246,8 @@ public class OrderServiceImpl implements OrderService {
         
         order.setStatus(newStatus);
         Order updatedOrder = orderRepository.save(order);
+
+        kafkaProducerService.sendNotify(new NotifyDto(order));
         
         return new ResponseDto(orderMapper.toDto(updatedOrder));
     }
