@@ -9,9 +9,11 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import vn.f19.contrast.dto.filter.ProductOptionsFilter;
 import vn.f19.contrast.dto.req.ProductOptionReqDto;
 import vn.f19.contrast.dto.res.ProductOptionResDto;
 import vn.f19.contrast.dto.res.ResponseDto;
@@ -40,6 +42,17 @@ public class ProductOptionController {
             @Parameter(description = "Thông tin tùy chọn cần tạo", required = true)
             @Valid @RequestBody ProductOptionReqDto productOptionReqDto) {
         return ResponseEntity.ok(productOptionService.createProductOption(productOptionReqDto));
+    }
+
+    @GetMapping
+    @Operation(summary = "Danh sách tùy chọn", description = "Danh sách tùy chọn")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "400", description = "Dữ liệu đầu vào không hợp lệ"),
+            @ApiResponse(responseCode = "404", description = "Không tìm thấy sản phẩm"),
+            @ApiResponse(responseCode = "500", description = "Lỗi server")
+    })
+    public ResponseEntity<ResponseDto> productOptionList(@ModelAttribute ProductOptionsFilter productOptionsFilter, Pageable pageable) {
+        return ResponseEntity.ok(productOptionService.getProductOptions(productOptionsFilter, pageable));
     }
 
     @PutMapping("/{id}")

@@ -32,6 +32,7 @@ public interface ProductOptionMapper {
     @Mapping(target = "name", source = "productOptionReqDto.name")
     @Mapping(target = "optionType", source = "productOptionReqDto.optionType")
     @Mapping(target = "additionalPrice", source = "productOptionReqDto.additionalPrice")
+    @Mapping(target = "id", ignore = true)
     void updateEntityFromDto(ProductOptionReqDto productOptionReqDto, @MappingTarget ProductOption productOption, Product product);
     
     @Named("dateToLocalDateTime")
