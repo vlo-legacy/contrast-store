@@ -29,10 +29,22 @@ public class ProductOptionResDto {
     
     @Schema(description = "ID của sản phẩm mà tùy chọn này thuộc về", example = "1")
     private Long productId;
+
+    @Schema(description = "Tên của sản phẩm mà tùy chọn này thuộc về", example = "1")
+    private String productName;
     
     @Schema(description = "Thời điểm tạo tùy chọn", example = "2023-06-15T10:30:00")
     private LocalDateTime createdAt;
     
     @Schema(description = "Thời điểm cập nhật tùy chọn gần nhất", example = "2023-06-16T15:45:00")
     private LocalDateTime updatedAt;
-} 
+
+    public ProductOptionResDto(Long id, String name, String optionType, BigDecimal additionalPrice, Long productId, String productName) {
+        this.id = id;
+        this.name = name;
+        this.optionType = optionType;
+        this.additionalPrice = additionalPrice;
+        this.productId = productId;
+        this.productName = productName;
+    }
+}
