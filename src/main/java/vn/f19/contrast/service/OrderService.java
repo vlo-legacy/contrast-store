@@ -17,6 +17,7 @@ public interface OrderService {
     ResponseDto getOrderById(Long id);
     ResponseDto getOrderByOrderNumber(String orderNumber);
     ResponseDto getUserOrders(int page, int size);
+    ResponseDto getUserOrdersHistory(int page, int size);
     ResponseDto getOrdersByStatus(String status);
     ResponseDto getUserOrdersByStatus(String status);
     

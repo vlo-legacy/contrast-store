@@ -111,6 +111,22 @@ public class OrderController {
         return ResponseEntity.ok(orderService.getUserOrders(page, size));
     }
 
+    @GetMapping("/my-orders-history")
+    @Operation(summary = "Lấy lịch sử đơn hàng của người dùng hiện tại", description = "Lấy danh sách lịch sử đơn hàng của người dùng đã đăng nhập có phân trang")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Lấy danh sách lịch sử đơn hàng thành công",
+                    content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ResponseDto.class))}),
+            @ApiResponse(responseCode = "404", description = "Không tìm thấy người dùng"),
+            @ApiResponse(responseCode = "500", description = "Lỗi server")
+    })
+    public ResponseEntity<ResponseDto> getUserOrdersHistory (
+            @Parameter(description = "Số trang (bắt đầu từ 0)")
+            @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Số lượng đơn hàng mỗi trang")
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(orderService.getUserOrdersHistory(page, size));
+    }
+
     @GetMapping("/status/{status}")
     @Operation(summary = "Lấy đơn hàng theo trạng thái", description = "Lấy danh sách đơn hàng theo trạng thái")
     @ApiResponses(value = {

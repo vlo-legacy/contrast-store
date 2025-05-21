@@ -198,9 +198,25 @@ public class OrderServiceImpl implements OrderService {
         // Find member by userId
         Member member = memberRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
+        List<OrderStatus> orderStatusWaiting = List.of(OrderStatus.PENDING, OrderStatus.PROCESSING);
+        PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdDate").descending());
+        Page<Order> orderPage = orderRepository.findByMemberIdAndStatusIn(member.getId(), orderStatusWaiting, pageRequest);
+
+        List<OrderResDto> orderResDtos = orderMapper.toDtoList(orderPage.getContent());
+        return new ResponseDto(new GridResDto(orderPage.getTotalElements(), orderResDtos));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto getUserOrdersHistory(int page, int size) {
+        String userId = authenticationFacade.getCurrentUser().getId();
+        // Find member by userId
+        Member member = memberRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
+        List<OrderStatus> orderStatusComplete = List.of(OrderStatus.CANCELLED, OrderStatus.COMPLETED);
 
         PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdDate").descending());
-        Page<Order> orderPage = orderRepository.findByMemberId(member.getId(), pageRequest);
+        Page<Order> orderPage = orderRepository.findByMemberIdAndStatusIn(member.getId(), orderStatusComplete, pageRequest);
 
         List<OrderResDto> orderResDtos = orderMapper.toDtoList(orderPage.getContent());
         return new ResponseDto(new GridResDto(orderPage.getTotalElements(), orderResDtos));
