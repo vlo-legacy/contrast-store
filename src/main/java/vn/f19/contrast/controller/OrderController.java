@@ -154,38 +154,6 @@ public class OrderController {
         return ResponseEntity.ok(orderService.getUserOrdersByStatus(status));
     }
 
-    @PatchMapping("/{id}/status/{status}")
-    @Operation(summary = "Cập nhật trạng thái đơn hàng", description = "Cập nhật trạng thái đơn hàng theo ID")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Cập nhật trạng thái đơn hàng thành công",
-                    content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ResponseDto.class))}),
-            @ApiResponse(responseCode = "404", description = "Không tìm thấy đơn hàng"),
-            @ApiResponse(responseCode = "500", description = "Lỗi server")
-    })
-    public ResponseEntity<ResponseDto> updateOrderStatus(
-            @Parameter(description = "ID của đơn hàng cần cập nhật", required = true)
-            @PathVariable Long id,
-            @Parameter(description = "Trạng thái mới (PENDING, PROCESSING, COMPLETED, CANCELLED)", required = true)
-            @PathVariable OrderStatus status) {
-        return ResponseEntity.ok(orderService.updateOrderStatus(id, status.name()));
-    }
-
-    @PatchMapping("/{id}/payment-status/{paymentStatus}")
-    @Operation(summary = "Cập nhật trạng thái thanh toán", description = "Cập nhật trạng thái thanh toán của đơn hàng theo ID")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Cập nhật trạng thái thanh toán thành công",
-                    content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ResponseDto.class))}),
-            @ApiResponse(responseCode = "404", description = "Không tìm thấy đơn hàng"),
-            @ApiResponse(responseCode = "500", description = "Lỗi server")
-    })
-    public ResponseEntity<ResponseDto> updatePaymentStatus(
-            @Parameter(description = "ID của đơn hàng cần cập nhật", required = true)
-            @PathVariable Long id,
-            @Parameter(description = "Trạng thái thanh toán mới (PENDING, PROCESSING, PAID, FAILED, REFUNDED)", required = true)
-            @PathVariable PaymentStatus paymentStatus) {
-        return ResponseEntity.ok(orderService.updatePaymentStatus(id, paymentStatus.name()));
-    }
-
     @DeleteMapping("/{id}")
     @Operation(summary = "Hủy đơn hàng", description = "Hủy đơn hàng theo ID (chuyển trạng thái sang CANCELLED)")
     @ApiResponses(value = {

@@ -37,37 +37,6 @@ public class ProductController {
     private final ProductService productService;
     private final CategoryService categoryService;
 
-    @PostMapping
-    @Operation(summary = "Tạo sản phẩm mới", description = "Tạo một sản phẩm mới với thông tin chi tiết")
-    public ResponseEntity<ResponseDto> createProduct(@RequestBody @Valid ProductReqDto productReqDto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(productService.createProduct(productReqDto));
-    }
-    
-    @PostMapping(value = "/with-image", consumes = { MediaType.MULTIPART_FORM_DATA_VALUE })
-    @Operation(summary = "Tạo sản phẩm mới kèm hình ảnh", description = "Tạo một sản phẩm mới với thông tin chi tiết và hình ảnh")
-    public ResponseEntity<ResponseDto> createProductWithImage(
-            @RequestParam("productData") String productData,
-            @RequestParam(value = "image", required = false) MultipartFile image) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(productService.createProductWithImage(productData, image));
-    }
-
-    @PutMapping("/{id}")
-    @Operation(summary = "Cập nhật sản phẩm", description = "Cập nhật thông tin sản phẩm hiện có")
-    public ResponseEntity<ResponseDto> updateProduct(
-            @PathVariable Long id,
-            @RequestBody @Valid ProductReqDto productReqDto) {
-        return ResponseEntity.ok(productService.updateProduct(id, productReqDto));
-    }
-    
-    @PutMapping(value = "/{id}/with-image", consumes = { MediaType.MULTIPART_FORM_DATA_VALUE })
-    @Operation(summary = "Cập nhật sản phẩm kèm hình ảnh", description = "Cập nhật thông tin sản phẩm hiện có kèm hình ảnh")
-    public ResponseEntity<ResponseDto> updateProductWithImage(
-            @PathVariable Long id,
-            @RequestParam("productData") String productData,
-            @RequestParam(value = "image", required = false) MultipartFile image) {
-        return ResponseEntity.ok(productService.updateProductWithImage(id, productData, image));
-    }
-
     @GetMapping("/{id}")
     @Operation(summary = "Lấy thông tin sản phẩm", description = "Lấy thông tin chi tiết sản phẩm theo ID")
     public ResponseEntity<ResponseDto> getProductById(@PathVariable Long id) {
@@ -158,29 +127,6 @@ public class ProductController {
         return ResponseEntity.ok(productService.searchProductsByStoreId(keyword, storeId, page, size));
     }
 
-    @DeleteMapping("/{id}")
-    @Operation(summary = "Xóa sản phẩm", description = "Xóa sản phẩm theo ID")
-    public ResponseEntity<ResponseDto> deleteProduct(@PathVariable Long id) {
-        return ResponseEntity.ok(productService.deleteProduct(id));
-    }
-
-    @PatchMapping("/{id}/availability")
-    @Operation(summary = "Cập nhật trạng thái sản phẩm", description = "Cập nhật trạng thái có sẵn của sản phẩm")
-    public ResponseEntity<ResponseDto> updateProductAvailability(
-            @PathVariable Long id,
-            @RequestParam boolean isAvailable) {
-        return ResponseEntity.ok(productService.updateProductAvailability(id, isAvailable));
-    }
-
-    @PatchMapping("/{id}/discount")
-    @Operation(summary = "Cập nhật giảm giá sản phẩm", description = "Cập nhật trạng thái giảm giá và phần trăm giảm giá của sản phẩm")
-    public ResponseEntity<ResponseDto> updateProductDiscount(
-            @PathVariable Long id,
-            @RequestParam boolean isDiscounted,
-            @RequestParam(required = false, defaultValue = "0") int discountPercentage) {
-        return ResponseEntity.ok(productService.updateProductDiscount(id, isDiscounted, discountPercentage));
-    }
-    
     @PostMapping("/search")
     @Operation(summary = "Tìm kiếm sản phẩm nâng cao", 
             description = "Tìm kiếm sản phẩm theo nhiều tiêu chí: danh mục (hỗ trợ nhiều danh mục), cửa hàng, từ khóa. Hỗ trợ nhóm theo danh mục với số lượng sản phẩm giới hạn cho mỗi danh mục.")
