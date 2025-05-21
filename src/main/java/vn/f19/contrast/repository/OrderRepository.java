@@ -12,6 +12,7 @@ import vn.f19.contrast.entity.Member;
 import vn.f19.contrast.entity.Order;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
@@ -19,7 +20,7 @@ import java.util.Optional;
 @Repository
 public interface OrderRepository extends JpaRepository<Order, Long> {
     
-    Page<Order> findByMemberId(Long memberId, Pageable pageable);
+    Page<Order> findByMemberIdAndStatusIn(Long memberId, Collection<OrderStatus> status, Pageable pageable);
     
     Optional<Order> findByOrderNumber(String orderNumber);
     
