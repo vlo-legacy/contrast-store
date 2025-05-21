@@ -19,6 +19,7 @@ import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import vn.f19.contrast.constant.Role;
 
 
 @Configuration
@@ -47,6 +48,7 @@ public class SecurityConfig {
 				.sessionManagement(
 						sessionManagement -> sessionManagement.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(authorizeHttpRequests -> authorizeHttpRequests
+						.requestMatchers("/v1/cms/**").hasRole(Role.EMPLOYEE.name())
 						.requestMatchers(SWAGGER_WHITELIST).permitAll()
 						.requestMatchers(allowedPaths).permitAll()
 						.anyRequest().authenticated())
