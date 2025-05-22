@@ -68,4 +68,10 @@ public class OrderResDto {
     
     @Schema(description = "Thời điểm cập nhật đơn hàng gần nhất", example = "2023-06-15T10:35:00")
     private Date updatedAt;
+
+    @Schema(description = "Người nhận đơn", example = "Nguyễn Văn A")
+    private String receiverName;
+
+    @Schema(description = "Sdt nhận đơn", example = "0000000000")
+    private String receiverPhone;
 } 

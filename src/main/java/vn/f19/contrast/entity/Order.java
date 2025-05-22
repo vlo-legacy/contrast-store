@@ -58,6 +58,12 @@ public class Order extends Audit {
     @Column(nullable = false)
     private PaymentStatus paymentStatus;
 
+    @Column(name = "receiver_name", length = 255)
+    private String receiverName;
+
+    @Column(name = "receiver_phone", length = 20)
+    private String receiverPhone;
+
     // Helper method to add an item to the order
     public void addItem(OrderItem item) {
         items.add(item);
