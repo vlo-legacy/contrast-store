@@ -1,19 +1,18 @@
 package vn.f19.contrast.service;
 
-import org.springframework.data.domain.Page;
 import vn.f19.contrast.constant.OrderStatus;
 import vn.f19.contrast.constant.PaymentStatus;
 import vn.f19.contrast.dto.req.CartToOrderReqDto;
+import vn.f19.contrast.dto.req.MemberVoucherUpdateRequest;
 import vn.f19.contrast.dto.req.OrderReqDto;
-import vn.f19.contrast.dto.res.OrderResDto;
 import vn.f19.contrast.dto.res.ResponseDto;
 
 import java.time.LocalDate;
-import java.util.List;
 
 public interface OrderService {
     ResponseDto createOrder(OrderReqDto orderReqDto);
     ResponseDto createOrderFromCart(CartToOrderReqDto cartToOrderReqDto);
+    ResponseDto updateVoucherMember(MemberVoucherUpdateRequest memberVoucherUpdateRequest, Long idOrder);
     ResponseDto getOrderById(Long id);
     ResponseDto getOrderByOrderNumber(String orderNumber);
     ResponseDto getUserOrders(int page, int size);

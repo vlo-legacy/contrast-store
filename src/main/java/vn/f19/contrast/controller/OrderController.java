@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import vn.f19.contrast.constant.OrderStatus;
 import vn.f19.contrast.constant.PaymentStatus;
 import vn.f19.contrast.dto.req.CartToOrderReqDto;
+import vn.f19.contrast.dto.req.MemberVoucherUpdateRequest;
 import vn.f19.contrast.dto.req.OrderReqDto;
 import vn.f19.contrast.dto.res.OrderResDto;
 import vn.f19.contrast.dto.res.ResponseDto;
@@ -65,6 +66,26 @@ public class OrderController {
             @Valid @RequestBody CartToOrderReqDto cartToOrderReqDto) {
         ResponseDto response = orderService.createOrderFromCart(cartToOrderReqDto);
         return new ResponseEntity<>(response, HttpStatus.CREATED);
+    }
+
+    @PatchMapping("{idOrder}/memberVoucher")
+    @Operation(summary = "Cập nhật đơn hàng từ giỏ hàng", description = "Cập nhật đơn hàng của người dùng")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "201", description = "Cập nhật đơn hàng thành công",
+                    content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ResponseDto.class))}),
+            @ApiResponse(responseCode = "400", description = "Dữ liệu đầu vào không hợp lệ hoặc giỏ hàng trống"),
+            @ApiResponse(responseCode = "404", description = "Không tìm thấy thành viên hoặc giỏ hàng"),
+            @ApiResponse(responseCode = "500", description = "Lỗi server")
+    })
+    public ResponseEntity<ResponseDto> updateVoucherMember(
+            @Parameter(description = "Thông tin voucher member", required = true)
+            @Valid @RequestBody MemberVoucherUpdateRequest memberVoucherUpdateRequest,
+
+            @Parameter(description = "ID đơn hàng cần cập nhật", required = true)
+            @PathVariable Long idOrder
+    ) {
+        ResponseDto response = orderService.updateVoucherMember(memberVoucherUpdateRequest, idOrder);
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/{id}")

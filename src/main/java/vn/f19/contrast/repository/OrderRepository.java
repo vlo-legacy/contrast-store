@@ -33,10 +33,12 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     List<Order> findByMemberIdAndPaymentStatus(Long memberId, PaymentStatus paymentStatus);
     
     Page<Order> findByStoreId(Long storeId, Pageable pageable);
+
+    Optional<Order> findByIdAndMemberIdAndStatusAndPaymentStatus(Long id, Long memberId, OrderStatus status, PaymentStatus paymentStatus);
     
     // Fixed method to use createdDate instead of createdAt
     long countByMemberAndStatusAndCreatedDateAfter(Member member, OrderStatus status, Date date);
-    
+
     /**
      * Find all distinct user IDs who have placed at least one completed order after the given date
      */
