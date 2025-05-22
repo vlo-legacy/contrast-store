@@ -44,6 +44,8 @@ public abstract class OrderMapper {
     @Mapping(target = "status", source = "status")
     @Mapping(target = "paymentStatus", source = "paymentStatus")
     @Mapping(target = "items", source = "items")
+    @Mapping(target = "receiverPhone", source = "receiverPhone")
+    @Mapping(target = "receiverName", source = "receiverName")
     public abstract OrderResDto toDto(Order order);
 
     public abstract List<OrderResDto> toDtoList(List<Order> orders);

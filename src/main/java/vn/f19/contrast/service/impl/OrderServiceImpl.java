@@ -427,6 +427,8 @@ public class OrderServiceImpl implements OrderService {
         order.setStatus(OrderStatus.PENDING);
         order.setPaymentStatus(PaymentStatus.PENDING);
         order.setPickupTime(cartToOrderReqDto.getPickupTime());
+        order.setReceiverName(cartToOrderReqDto.getCustomerName());
+        order.setReceiverPhone(cartToOrderReqDto.getPhoneNumber());
 
         // Convert cart items to order items
         BigDecimal totalAmount = BigDecimal.ZERO;
