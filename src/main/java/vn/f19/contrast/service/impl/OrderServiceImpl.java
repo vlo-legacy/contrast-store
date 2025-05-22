@@ -13,10 +13,7 @@ import vn.f19.contrast.constant.OrderStatus;
 import vn.f19.contrast.constant.PaymentStatus;
 import vn.f19.contrast.constant.VoucherStatus;
 import vn.f19.contrast.dto.NotifyDto;
-import vn.f19.contrast.dto.req.CartToOrderReqDto;
-import vn.f19.contrast.dto.req.OrderItemReqDto;
-import vn.f19.contrast.dto.req.OrderReqDto;
-import vn.f19.contrast.dto.req.PaymentReqDto;
+import vn.f19.contrast.dto.req.*;
 import vn.f19.contrast.dto.res.GridResDto;
 import vn.f19.contrast.dto.res.OrderResDto;
 import vn.f19.contrast.dto.res.ResponseDto;
@@ -404,7 +401,7 @@ public class OrderServiceImpl implements OrderService {
         String userId = authenticationFacade.getCurrentUser().getId();
         // Get user details from authentication
         String userFullName = authenticationFacade.getCurrentUser().getFullName();
-        
+
         // Find member by userId
         Member member = memberRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
@@ -515,6 +512,83 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    public ResponseDto updateVoucherMember(MemberVoucherUpdateRequest memberVoucherUpdateRequest, Long idOrder) {
+        if (memberVoucherUpdateRequest.getVoucherId() == null) {
+            throw new BadRequestException("ID voucher không hợp lệ");
+        }
+
+        String userId = authenticationFacade.getCurrentUser().getId();
+
+        // Find member by userId
+        Member member = memberRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
+
+        Order orderUpdate = orderRepository
+                .findByIdAndMemberIdAndStatusAndPaymentStatus(
+                        idOrder, member.getId(), OrderStatus.PENDING, PaymentStatus.PENDING)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với id " + idOrder + " hoặc trạng thái đơn hàng không đúng"));
+
+        // Check order used voucher
+        if (orderUpdate.getMemberVoucher() != null) {
+            // throw when same voucher
+            if (orderUpdate.getMemberVoucher().getId().equals(memberVoucherUpdateRequest.getVoucherId())) {
+                throw new BadRequestException("Voucher đã áp dung cho đơn hàng này");
+            }
+
+            // Available current voucher of order
+            MemberVoucher memberVoucherCurrent = memberVoucherRepository.findByIdAndMemberIdAndStatus(
+                            orderUpdate.getMemberVoucher().getId(), member.getId(), VoucherStatus.RESERVED)
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy voucher hiện tại hợp lệ với mã: " +
+                            orderUpdate.getMemberVoucher().getId() + " cho thành viên: " + member.getId()));
+
+            memberVoucherCurrent.setStatus(VoucherStatus.AVAILABLE);
+            memberVoucherCurrent.setUsedDate(null);
+            memberVoucherCurrent.setUsageReference(null);
+            memberVoucherRepository.save(memberVoucherCurrent);
+        }
+
+        MemberVoucher memberVoucher = memberVoucherRepository.findByIdAndMemberIdAndStatus(
+                        memberVoucherUpdateRequest.getVoucherId(), member.getId(), VoucherStatus.AVAILABLE)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy voucher hợp lệ với mã: " +
+                        memberVoucherUpdateRequest.getVoucherId() + " cho thành viên: " + member.getId()));
+
+        // Check voucher validity
+        Voucher voucher = memberVoucher.getVoucher();
+        LocalDateTime now = LocalDateTime.now();
+
+        if (voucher.getValidFrom().isAfter(now) || voucher.getValidTo().isBefore(now)) {
+            throw new BadRequestException("Voucher không hợp lệ tại thời điểm này");
+        }
+
+        if (!Boolean.TRUE.equals(voucher.getIsActive())) {
+            throw new BadRequestException("Voucher không còn kích hoạt");
+        }
+
+        // Apply discount
+        BigDecimal discountAmount = BigDecimal.valueOf(voucher.getDiscountAmount());
+
+        // Ensure discount doesn't exceed total
+        if (discountAmount.compareTo(orderUpdate.getTotalAmount()) > 0) {
+            discountAmount = orderUpdate.getTotalAmount();
+        }
+
+        orderUpdate.setDiscountAmount(discountAmount);
+        orderUpdate.setTotalAmount(orderUpdate.getTotalAmount().subtract(discountAmount));
+        orderUpdate.setMemberVoucher(memberVoucher);
+
+        // Mark voucher as reserved for this order
+        memberVoucher.setStatus(VoucherStatus.RESERVED);
+        memberVoucher.setUsedDate(now);
+        memberVoucher.setUsageReference(orderUpdate.getOrderNumber());
+        memberVoucherRepository.save(memberVoucher);
+
+        Order savedOrder = orderRepository.save(orderUpdate);
+
+        OrderResDto orderResDto = orderMapper.toDto(savedOrder);
+        return new ResponseDto(orderResDto);
+    }
+
+    @Override
     @Transactional
     public ResponseDto processOrderPayment(Long orderId, String voucherCode) {
         // Find the order
@@ -617,11 +691,11 @@ public class OrderServiceImpl implements OrderService {
         String userId = authenticationFacade.getCurrentUser().getId();
         Member member = memberRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
-                
+
         // Find the original order
         Order originalOrder = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã: " + orderId));
-        
+
         // Create a new order with the same store
         Order newOrder = new Order();
         newOrder.setOrderNumber(generateOrderNumber());
@@ -629,40 +703,40 @@ public class OrderServiceImpl implements OrderService {
         newOrder.setStore(originalOrder.getStore());
         newOrder.setStatus(OrderStatus.PENDING);
         newOrder.setPaymentStatus(PaymentStatus.PENDING);
-        
+
         // Copy all items from original order
         BigDecimal totalAmount = BigDecimal.ZERO;
-        
+
         for (OrderItem originalItem : originalOrder.getItems()) {
             OrderItem newItem = new OrderItem();
-            
+
             // Copy product information
             newItem.setProduct(originalItem.getProduct());
             newItem.setQuantity(originalItem.getQuantity());
             newItem.setUnitPrice(originalItem.getUnitPrice());
             newItem.setTotalPrice(originalItem.getTotalPrice());
             newItem.setSpecialInstructions(originalItem.getSpecialInstructions());
-            
+
             // Copy selected options
             if (originalItem.getSelectedOptions() != null && !originalItem.getSelectedOptions().isEmpty()) {
                 newItem.setSelectedOptions(new ArrayList<>(originalItem.getSelectedOptions()));
             } else {
                 newItem.setSelectedOptions(new ArrayList<>());
             }
-            
+
             // Add to new order
             newOrder.addItem(newItem);
-            
+
             // Add to total order amount
             totalAmount = totalAmount.add(newItem.getTotalPrice());
         }
-        
+
         newOrder.setTotalAmount(totalAmount);
         newOrder.setDiscountAmount(BigDecimal.ZERO); // No voucher applied for reorders initially
-        
+
         // Save the new order
         Order savedOrder = orderRepository.save(newOrder);
-        
+
 //        // Send notification about the new order
 //        try {
 //            NotifyDto notifyDto = new NotifyDto();
@@ -674,7 +748,7 @@ public class OrderServiceImpl implements OrderService {
 //            // Log error but don't fail the order creation
 //            System.err.println("Failed to send notification: " + e.getMessage());
 //        }
-        
+
         return new ResponseDto(orderMapper.toDto(savedOrder));
     }
 } 
