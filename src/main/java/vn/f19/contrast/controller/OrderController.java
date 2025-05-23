@@ -69,7 +69,7 @@ public class OrderController {
     }
 
     @PatchMapping("{idOrder}/memberVoucher")
-    @Operation(summary = "Cập nhật đơn hàng từ giỏ hàng", description = "Cập nhật đơn hàng của người dùng")
+    @Operation(summary = "Cập nhật Voucher đơn hàng ", description = "Cập nhật Voucher đơn hàng ")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Cập nhật đơn hàng thành công",
                     content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ResponseDto.class))}),
