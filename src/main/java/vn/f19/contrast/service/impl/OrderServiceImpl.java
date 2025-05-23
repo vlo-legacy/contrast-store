@@ -7,6 +7,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.ObjectUtils;
 import vn.f19.contrast.client.MembershipClient;
 import vn.f19.contrast.client.WalletClient;
 import vn.f19.contrast.constant.OrderStatus;
@@ -294,6 +295,8 @@ public class OrderServiceImpl implements OrderService {
 
         // If order used a voucher, update its status
         if (order.getMemberVoucher() != null) {
+            order.setMemberVoucher(null);
+
             MemberVoucher memberVoucher = order.getMemberVoucher();
 
             // If the voucher was only reserved (not yet used), set it back to available
@@ -513,6 +516,7 @@ public class OrderServiceImpl implements OrderService {
         return new ResponseDto(orderResDto);
     }
 
+    @Transactional
     @Override
     public ResponseDto updateVoucherMember(MemberVoucherUpdateRequest memberVoucherUpdateRequest, Long idOrder) {
         if (memberVoucherUpdateRequest.getVoucherId() == null) {
@@ -531,10 +535,10 @@ public class OrderServiceImpl implements OrderService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với id " + idOrder + " hoặc trạng thái đơn hàng không đúng"));
 
         // Check order used voucher
-        if (orderUpdate.getMemberVoucher() != null) {
+        if (!ObjectUtils.isEmpty(orderUpdate.getMemberVoucher())) {
             // throw when same voucher
             if (orderUpdate.getMemberVoucher().getId().equals(memberVoucherUpdateRequest.getVoucherId())) {
-                throw new BadRequestException("Voucher đã áp dung cho đơn hàng này");
+                throw new BadRequestException("Voucher đã áp dụng cho đơn hàng này");
             }
 
             // Available current voucher of order
