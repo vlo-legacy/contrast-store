@@ -1,10 +1,14 @@
 package vn.f19.contrast.service.impl;
 
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.core.parameters.P;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ObjectUtils;
@@ -14,6 +18,7 @@ import vn.f19.contrast.constant.OrderStatus;
 import vn.f19.contrast.constant.PaymentStatus;
 import vn.f19.contrast.constant.VoucherStatus;
 import vn.f19.contrast.dto.NotifyDto;
+import vn.f19.contrast.dto.filter.OrderByStatusFilter;
 import vn.f19.contrast.dto.req.*;
 import vn.f19.contrast.dto.res.GridResDto;
 import vn.f19.contrast.dto.res.OrderResDto;
@@ -660,9 +665,12 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional(readOnly = true)
-    public ResponseDto getOrdersByStatus(String statusStr) {
-        OrderStatus status = OrderStatus.fromString(statusStr);
-        return getOrdersByStatus(status);
+    public ResponseDto getOrdersByStatus(OrderByStatusFilter orderByStatusFilter, Pageable pageable) {
+        Page<Order> orders = orderRepository
+                .findAll(buildOrderSpecification(orderByStatusFilter), pageable);
+
+        List<OrderResDto> orderResDtos = orderMapper.toDtoList(orders.getContent());
+        return new ResponseDto(new GridResDto(orders.getTotalElements(), orderResDtos));
     }
 
     @Override
@@ -756,5 +764,29 @@ public class OrderServiceImpl implements OrderService {
 //        }
 
         return new ResponseDto(orderMapper.toDto(savedOrder));
+    }
+
+    private static Specification<Order> buildOrderSpecification(OrderByStatusFilter filter) {
+        return (root, query, criteriaBuilder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            if (filter.getStatuses() != null && !filter.getStatuses().isEmpty()) {
+                predicates.add(root.get("status").in(filter.getStatuses()));
+            }
+
+            if (filter.getOrderCode() != null && !filter.getOrderCode().isEmpty()) {
+                predicates.add(criteriaBuilder.like(root.get("orderNumber"), "%" + filter.getOrderCode() + "%"));
+            }
+
+            if (filter.getStoreId() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("store").get("id"), filter.getStoreId()));
+            }
+
+            if (query != null && query.getResultType() == Order.class) {
+                query.orderBy(criteriaBuilder.desc(root.get("updatedDate"))); // sắp theo createdAt giảm dần
+            }
+
+            return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
+        };
     }
 } 
