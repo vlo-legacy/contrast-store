@@ -1,7 +1,9 @@
 package vn.f19.contrast.service;
 
+import org.springframework.data.domain.Pageable;
 import vn.f19.contrast.constant.OrderStatus;
 import vn.f19.contrast.constant.PaymentStatus;
+import vn.f19.contrast.dto.filter.OrderByStatusFilter;
 import vn.f19.contrast.dto.req.CartToOrderReqDto;
 import vn.f19.contrast.dto.req.MemberVoucherUpdateRequest;
 import vn.f19.contrast.dto.req.OrderReqDto;
@@ -17,7 +19,7 @@ public interface OrderService {
     ResponseDto getOrderByOrderNumber(String orderNumber);
     ResponseDto getUserOrders(int page, int size);
     ResponseDto getUserOrdersHistory(int page, int size);
-    ResponseDto getOrdersByStatus(String status);
+    ResponseDto getOrdersByStatus(OrderByStatusFilter orderByStatusFilter, Pageable pageable);
     ResponseDto getUserOrdersByStatus(String status);
     
     // Methods for enum-based status
