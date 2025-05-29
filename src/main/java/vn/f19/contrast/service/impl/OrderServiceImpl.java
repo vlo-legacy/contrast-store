@@ -539,14 +539,18 @@ public class OrderServiceImpl implements OrderService {
                         idOrder, member.getId(), OrderStatus.PENDING, PaymentStatus.PENDING)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với id " + idOrder + " hoặc trạng thái đơn hàng không đúng"));
 
-        // Check order used voucher
+        // Calculate original total amount before any discounts
+        BigDecimal originalTotalAmount = orderUpdate.getTotalAmount().add(
+                orderUpdate.getDiscountAmount() != null ? orderUpdate.getDiscountAmount() : BigDecimal.ZERO);
+
+        // Check if order already has a voucher
         if (!ObjectUtils.isEmpty(orderUpdate.getMemberVoucher())) {
-            // throw when same voucher
+            // Throw error if trying to apply the same voucher
             if (orderUpdate.getMemberVoucher().getId().equals(memberVoucherUpdateRequest.getVoucherId())) {
                 throw new BadRequestException("Voucher đã áp dụng cho đơn hàng này");
             }
 
-            // Available current voucher of order
+            // Release current voucher back to available status
             MemberVoucher memberVoucherCurrent = memberVoucherRepository.findByIdAndMemberIdAndStatus(
                             orderUpdate.getMemberVoucher().getId(), member.getId(), VoucherStatus.RESERVED)
                     .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy voucher hiện tại hợp lệ với mã: " +
@@ -558,6 +562,7 @@ public class OrderServiceImpl implements OrderService {
             memberVoucherRepository.save(memberVoucherCurrent);
         }
 
+        // Find and validate the new voucher
         MemberVoucher memberVoucher = memberVoucherRepository.findByIdAndMemberIdAndStatus(
                         memberVoucherUpdateRequest.getVoucherId(), member.getId(), VoucherStatus.AVAILABLE)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy voucher hợp lệ với mã: " +
@@ -575,19 +580,20 @@ public class OrderServiceImpl implements OrderService {
             throw new BadRequestException("Voucher không còn kích hoạt");
         }
 
-        // Apply discount
-        BigDecimal discountAmount = BigDecimal.valueOf(voucher.getDiscountAmount());
+        // Calculate new discount amount
+        BigDecimal newDiscountAmount = BigDecimal.valueOf(voucher.getDiscountAmount());
 
-        // Ensure discount doesn't exceed total
-        if (discountAmount.compareTo(orderUpdate.getTotalAmount()) > 0) {
-            discountAmount = orderUpdate.getTotalAmount();
+        // Ensure discount doesn't exceed original total amount
+        if (newDiscountAmount.compareTo(originalTotalAmount) > 0) {
+            newDiscountAmount = originalTotalAmount;
         }
 
-        orderUpdate.setDiscountAmount(discountAmount);
-        orderUpdate.setTotalAmount(orderUpdate.getTotalAmount().subtract(discountAmount));
+        // Apply new voucher and update order totals
+        orderUpdate.setDiscountAmount(newDiscountAmount);
+        orderUpdate.setTotalAmount(originalTotalAmount.subtract(newDiscountAmount));
         orderUpdate.setMemberVoucher(memberVoucher);
 
-        // Mark voucher as reserved for this order
+        // Mark new voucher as reserved for this order
         memberVoucher.setStatus(VoucherStatus.RESERVED);
         memberVoucher.setUsedDate(now);
         memberVoucher.setUsageReference(orderUpdate.getOrderNumber());
@@ -661,6 +667,34 @@ public class OrderServiceImpl implements OrderService {
     // Helper methods
     private String generateOrderNumber() {
         return LocalDateTime.now().getYear() + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+    }
+
+    /**
+     * Helper method to remove voucher from order and restore voucher to available status
+     * @param order The order to remove voucher from
+     * @return The original total amount before any discounts
+     */
+    private BigDecimal removeVoucherFromOrder(Order order) {
+        // Calculate original total amount before any discounts
+        BigDecimal originalTotalAmount = order.getTotalAmount().add(
+                order.getDiscountAmount() != null ? order.getDiscountAmount() : BigDecimal.ZERO);
+
+        if (order.getMemberVoucher() != null) {
+            MemberVoucher memberVoucher = order.getMemberVoucher();
+            
+            // Release voucher back to available status
+            memberVoucher.setStatus(VoucherStatus.AVAILABLE);
+            memberVoucher.setUsedDate(null);
+            memberVoucher.setUsageReference(null);
+            memberVoucherRepository.save(memberVoucher);
+
+            // Remove voucher from order
+            order.setMemberVoucher(null);
+            order.setDiscountAmount(BigDecimal.ZERO);
+            order.setTotalAmount(originalTotalAmount);
+        }
+
+        return originalTotalAmount;
     }
 
     @Override
@@ -764,6 +798,36 @@ public class OrderServiceImpl implements OrderService {
 //        }
 
         return new ResponseDto(orderMapper.toDto(savedOrder));
+    }
+
+    @Override
+    @Transactional
+    public ResponseDto removeVoucherFromOrder(Long orderId) {
+        String userId = authenticationFacade.getCurrentUser().getId();
+
+        // Find member by userId
+        Member member = memberRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
+
+        // Find order
+        Order order = orderRepository
+                .findByIdAndMemberIdAndStatusAndPaymentStatus(
+                        orderId, member.getId(), OrderStatus.PENDING, PaymentStatus.PENDING)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với id " + orderId + " hoặc trạng thái đơn hàng không đúng"));
+
+        // Check if order has a voucher
+        if (ObjectUtils.isEmpty(order.getMemberVoucher())) {
+            throw new BadRequestException("Đơn hàng này không có voucher để xóa");
+        }
+
+        // Remove voucher using helper method
+        removeVoucherFromOrder(order);
+
+        // Save order
+        Order savedOrder = orderRepository.save(order);
+
+        OrderResDto orderResDto = orderMapper.toDto(savedOrder);
+        return new ResponseDto(orderResDto);
     }
 
     private static Specification<Order> buildOrderSpecification(OrderByStatusFilter filter) {
