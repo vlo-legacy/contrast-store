@@ -100,10 +100,7 @@ public abstract class ProductMapper {
         }
         
         // Create a code based on category code and product name
-        String baseCode = category.getCode() + "-" + productName
-                .toUpperCase()
-                .replaceAll("[^A-Z0-9]", "")
-                .substring(0, Math.min(productName.length(), 5));
+        String baseCode = category.getCode().toUpperCase() ;
         
         // Add timestamp to ensure uniqueness
         return baseCode + "-" + System.currentTimeMillis() % 10000;
