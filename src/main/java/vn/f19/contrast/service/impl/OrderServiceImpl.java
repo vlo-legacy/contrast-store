@@ -216,9 +216,9 @@ public class OrderServiceImpl implements OrderService {
         // Find member by userId
         Member member = memberRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thành viên với userId: " + userId));
-        List<OrderStatus> orderStatusComplete = List.of(OrderStatus.CANCELLED, OrderStatus.COMPLETED);
+        List<OrderStatus> orderStatusComplete = List.of(OrderStatus.CANCELLED, OrderStatus.COMPLETED, OrderStatus.PICKUP);
 
-        PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdDate").descending());
+        PageRequest pageRequest = PageRequest.of(page, size, Sort.by(Audit.Fields.createdDate).descending());
         Page<Order> orderPage = orderRepository.findByMemberIdAndStatusIn(member.getId(), orderStatusComplete, pageRequest);
 
         List<OrderResDto> orderResDtos = orderMapper.toDtoList(orderPage.getContent());

@@ -6,6 +6,7 @@ package vn.f19.contrast.constant;
 public enum OrderStatus {
     PENDING,
     PROCESSING,
+    PICKUP,
     COMPLETED,
     CANCELLED;
     
