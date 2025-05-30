@@ -15,6 +15,7 @@ public interface OrderService {
     ResponseDto createOrder(OrderReqDto orderReqDto);
     ResponseDto createOrderFromCart(CartToOrderReqDto cartToOrderReqDto);
     ResponseDto updateVoucherMember(MemberVoucherUpdateRequest memberVoucherUpdateRequest, Long idOrder);
+    ResponseDto removeVoucherFromOrder(Long orderId);
     ResponseDto getOrderById(Long id);
     ResponseDto getOrderByOrderNumber(String orderNumber);
     ResponseDto getUserOrders(int page, int size);

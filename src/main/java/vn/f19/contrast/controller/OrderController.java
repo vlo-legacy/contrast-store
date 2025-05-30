@@ -88,6 +88,22 @@ public class OrderController {
         return ResponseEntity.ok(response);
     }
 
+    @DeleteMapping("/{orderId}/voucher")
+    @Operation(summary = "Xóa voucher khỏi đơn hàng", description = "Xóa voucher đã áp dụng khỏi đơn hàng và khôi phục voucher về trạng thái có thể sử dụng")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Xóa voucher thành công",
+                    content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ResponseDto.class))}),
+            @ApiResponse(responseCode = "400", description = "Đơn hàng không có voucher để xóa hoặc trạng thái đơn hàng không hợp lệ"),
+            @ApiResponse(responseCode = "404", description = "Không tìm thấy đơn hàng hoặc không có quyền truy cập"),
+            @ApiResponse(responseCode = "500", description = "Lỗi server")
+    })
+    public ResponseEntity<ResponseDto> removeVoucherFromOrder(
+            @Parameter(description = "ID đơn hàng cần xóa voucher", required = true)
+            @PathVariable Long orderId) {
+        ResponseDto response = orderService.removeVoucherFromOrder(orderId);
+        return ResponseEntity.ok(response);
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "Lấy thông tin đơn hàng", description = "Lấy thông tin chi tiết đơn hàng theo ID")
     @ApiResponses(value = {

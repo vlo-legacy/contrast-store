@@ -12,7 +12,10 @@ import vn.f19.contrast.entity.OrderItem;
 import vn.f19.contrast.repository.ProductOptionRepository;
 import vn.f19.contrast.util.FileUrlUtils;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -88,4 +91,10 @@ public abstract class OrderMapper {
         
         return result;
     }
-} 
+
+    protected LocalDateTime convertToLocalDateTime(Date date) {
+        return date != null
+                ? date.toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime()
+                : null;
+    }
+}
