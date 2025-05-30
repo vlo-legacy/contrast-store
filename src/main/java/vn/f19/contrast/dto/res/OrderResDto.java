@@ -64,10 +64,10 @@ public class OrderResDto {
     private PaymentStatus paymentStatus;
     
     @Schema(description = "Thời điểm tạo đơn hàng", example = "2023-06-15T10:30:00")
-    private Date createdAt;
+    private Date createdDate;
     
     @Schema(description = "Thời điểm cập nhật đơn hàng gần nhất", example = "2023-06-15T10:35:00")
-    private Date updatedAt;
+    private Date updatedDate;
 
     @Schema(description = "Người nhận đơn", example = "Nguyễn Văn A")
     private String receiverName;

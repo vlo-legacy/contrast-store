@@ -46,6 +46,8 @@ public abstract class OrderMapper {
     @Mapping(target = "items", source = "items")
     @Mapping(target = "receiverPhone", source = "receiverPhone")
     @Mapping(target = "receiverName", source = "receiverName")
+    @Mapping(target = "createdDate", source = "createdDate")
+    @Mapping(target = "updatedDate", source = "updatedDate")
     public abstract OrderResDto toDto(Order order);
 
     public abstract List<OrderResDto> toDtoList(List<Order> orders);

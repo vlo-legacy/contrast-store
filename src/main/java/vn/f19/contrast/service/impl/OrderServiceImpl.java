@@ -783,7 +783,20 @@ public class OrderServiceImpl implements OrderService {
             }
 
             if (query != null && query.getResultType() == Order.class) {
-                query.orderBy(criteriaBuilder.desc(root.get("updatedDate"))); // sắp theo createdAt giảm dần
+                if (!ObjectUtils.isEmpty(filter.getStatuses())
+                        && filter.getStatuses().contains(OrderStatus.PROCESSING)) {
+                    query.orderBy(criteriaBuilder.asc(root.get("updatedDate")));
+                }
+
+                if (!ObjectUtils.isEmpty(filter.getStatuses())
+                        && filter.getStatuses().contains(OrderStatus.PENDING)) {
+                    query.orderBy(criteriaBuilder.desc(root.get("createdDate"))); // sắp theo createdDate giảm dần
+                }
+
+                if (!ObjectUtils.isEmpty(filter.getStatuses()) && filter.getStatuses().contains(OrderStatus.COMPLETED)) {
+                    query.orderBy(criteriaBuilder.asc(root.get("updatedDate")));
+                    query.orderBy(criteriaBuilder.desc(root.get("status")));
+                }
             }
 
             return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
