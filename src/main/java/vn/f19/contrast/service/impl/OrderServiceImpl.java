@@ -298,12 +298,17 @@ public class OrderServiceImpl implements OrderService {
     public ResponseDto cancelOrder(Long id) {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã: " + id));
+        if(OrderStatus.CANCELLED.equals(order.getStatus())){
+            return new ResponseDto(500,"Đơn hàng đã hủy");
+        }
 
         // If order used a voucher, update its status
         if (order.getMemberVoucher() != null) {
-            order.setMemberVoucher(null);
-
+            // Get the member voucher reference BEFORE setting it to null
             MemberVoucher memberVoucher = order.getMemberVoucher();
+            
+            // Now set the order's voucher to null
+            order.setMemberVoucher(null);
 
             // If the voucher was only reserved (not yet used), set it back to available
             if (VoucherStatus.RESERVED.equals(memberVoucher.getStatus())) {
