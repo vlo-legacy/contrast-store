@@ -16,4 +16,10 @@ public class ResponseDto {
         this.msg = "OK";
         this.data = data;
     }
+
+    public ResponseDto(int code,String msg) {
+        this.code = code;
+        this.msg = msg;
+        this.data = null;
+    }
 }

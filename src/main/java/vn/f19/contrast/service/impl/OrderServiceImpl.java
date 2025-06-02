@@ -611,21 +611,21 @@ public class OrderServiceImpl implements OrderService {
     public ResponseDto processOrderPayment(Long orderId, String voucherCode) {
         // Find the order
         Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã: " + orderId));
+                .orElseThrow(() ->  new ResourceNotFoundException("Không tìm thấy đơn hàng với mã: " + orderId));
 
         // Check if order is already paid
         if (PaymentStatus.PAID.equals(order.getPaymentStatus())) {
-            throw new BadRequestException("Đơn hàng này đã được thanh toán");
+            return new ResponseDto(500,"Đơn hàng này đã được thanh toán");
         }
 
         // Check if order is cancelled
         if (OrderStatus.CANCELLED.equals(order.getStatus())) {
-            throw new BadRequestException("Không thể thanh toán cho đơn hàng đã bị hủy");
+            return new ResponseDto(500,"Không thể thanh toán cho đơn hàng đã bị hủy");
         }
 
         // Check if payment is already being processed
         if (PaymentStatus.PROCESSING.equals(order.getPaymentStatus())) {
-            throw new BadRequestException("Thanh toán đang được xử lý, vui lòng chờ");
+            return new ResponseDto(500,"Thanh toán đang được xử lý, vui lòng chờ");
         }
 
         try {
@@ -645,36 +645,32 @@ public class OrderServiceImpl implements OrderService {
 
             // Call wallet service to process payment
             try {
-                ResponseEntity<?> walletResponseEntity = walletClient.createPayment(paymentReqDto);
+                ResponseEntity<?> walletResponse = walletClient.createPayment(paymentReqDto);
                 
-                // Check if HTTP status is successful (2xx)
-                if (walletResponseEntity.getStatusCode().is2xxSuccessful()) {
-                    // Extract the ResponseDto from the response body
-                    Object responseBody = walletResponseEntity.getBody();
-                    System.out.println("response payment--- "+responseBody);
+                // Check if wallet response body contains error
+                if (walletResponse.getBody() instanceof java.util.Map) {
+                    @SuppressWarnings("unchecked")
+                    java.util.Map<String, Object> responseBody = (java.util.Map<String, Object>) walletResponse.getBody();
                     
-                    // Additional check: if the response body is a ResponseDto, check its code
-                    if (responseBody instanceof ResponseDto) {
-                        ResponseDto walletResponse = (ResponseDto) responseBody;
-                        if (walletResponse.getCode() == 200) {
-                            // Payment was successful
-                            order.setPaymentStatus(PaymentStatus.PROCESSING);
-                            orderRepository.save(order);
-                            return new ResponseDto("Đang xử lý thanh toán cho đơn hàng: " + order.getOrderNumber());
-                        } else {
-                            // ResponseDto indicates an error
-                            throw new BadRequestException("Lỗi xử lý thanh toán: " + walletResponse.getMsg());
+                    Object codeObj = responseBody.get("code");
+                    if (codeObj instanceof Integer && (Integer) codeObj != 200) {
+                        // Payment failed due to wallet service error
+                        String errorMessage = (String) responseBody.get("msg");
+                        if (errorMessage == null || errorMessage.isEmpty()) {
+                            errorMessage = "Lỗi xử lý thanh toán từ ví điện tử";
                         }
-                    } else {
-                        // HTTP 2xx but unknown response body format - assume success
-                        order.setPaymentStatus(PaymentStatus.PROCESSING);
-                        orderRepository.save(order);
-                        return new ResponseDto("Đang xử lý thanh toán cho đơn hàng: " + order.getOrderNumber());
+                        return new ResponseDto(500,errorMessage);
                     }
-                } else {
-                    // HTTP error status
-                    throw new BadRequestException("Lỗi xử lý thanh toán: HTTP " + walletResponseEntity.getStatusCode());
                 }
+
+                // 3. There are two ways order status gets updated:
+                // A. Through Kafka event callback (primary method)
+                // B. Immediately here as a fallback (in case Kafka event takes time)
+                // Note: The updatePaymentStatus method ensures we don't duplicate status changes
+                order.setPaymentStatus(PaymentStatus.PROCESSING); // Mark as processing until Kafka confirms
+                orderRepository.save(order);
+
+                return new ResponseDto("Đang xử lý thanh toán cho đơn hàng: " + order.getOrderNumber());
             } catch (Exception e) {
                 // Specific payment processing error
                 throw new BadRequestException("Lỗi xử lý thanh toán: " + e.getMessage());
