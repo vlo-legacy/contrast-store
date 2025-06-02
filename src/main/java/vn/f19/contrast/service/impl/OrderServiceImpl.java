@@ -41,6 +41,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -449,6 +450,10 @@ public class OrderServiceImpl implements OrderService {
 
         for (CartItem cartItem : cart.getItems()) {
             Product product = cartItem.getProduct();
+
+            if(!Objects.equals(product.getStore().getId(),cartToOrderReqDto.getStoreId())){
+                throw new BadRequestException("Sản phẩm " + product.getName() + " không có ở cửa hàng chọn giao !");
+            }
 
             // Create order item
             OrderItem orderItem = new OrderItem();
