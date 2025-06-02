@@ -8,6 +8,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.parameters.P;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -644,16 +645,35 @@ public class OrderServiceImpl implements OrderService {
 
             // Call wallet service to process payment
             try {
-                walletClient.createPayment(paymentReqDto);
-
-                // 3. There are two ways order status gets updated:
-                // A. Through Kafka event callback (primary method)
-                // B. Immediately here as a fallback (in case Kafka event takes time)
-                // Note: The updatePaymentStatus method ensures we don't duplicate status changes
-                order.setPaymentStatus(PaymentStatus.PROCESSING); // Mark as processing until Kafka confirms
-                orderRepository.save(order);
-
-                return new ResponseDto("Đang xử lý thanh toán cho đơn hàng: " + order.getOrderNumber());
+                ResponseEntity<?> walletResponseEntity = walletClient.createPayment(paymentReqDto);
+                
+                // Check if HTTP status is successful (2xx)
+                if (walletResponseEntity.getStatusCode().is2xxSuccessful()) {
+                    // Extract the ResponseDto from the response body
+                    Object responseBody = walletResponseEntity.getBody();
+                    
+                    // Additional check: if the response body is a ResponseDto, check its code
+                    if (responseBody instanceof ResponseDto) {
+                        ResponseDto walletResponse = (ResponseDto) responseBody;
+                        if (walletResponse.getCode() == 200) {
+                            // Payment was successful
+                            order.setPaymentStatus(PaymentStatus.PROCESSING);
+                            orderRepository.save(order);
+                            return new ResponseDto("Đang xử lý thanh toán cho đơn hàng: " + order.getOrderNumber());
+                        } else {
+                            // ResponseDto indicates an error
+                            throw new BadRequestException("Lỗi xử lý thanh toán: " + walletResponse.getMsg());
+                        }
+                    } else {
+                        // HTTP 2xx but unknown response body format - assume success
+                        order.setPaymentStatus(PaymentStatus.PROCESSING);
+                        orderRepository.save(order);
+                        return new ResponseDto("Đang xử lý thanh toán cho đơn hàng: " + order.getOrderNumber());
+                    }
+                } else {
+                    // HTTP error status
+                    throw new BadRequestException("Lỗi xử lý thanh toán: HTTP " + walletResponseEntity.getStatusCode());
+                }
             } catch (Exception e) {
                 // Specific payment processing error
                 throw new BadRequestException("Lỗi xử lý thanh toán: " + e.getMessage());
