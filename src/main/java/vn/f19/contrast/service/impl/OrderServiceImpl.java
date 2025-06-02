@@ -849,7 +849,8 @@ public class OrderServiceImpl implements OrderService {
             if (query != null && query.getResultType() == Order.class) {
                 if (!ObjectUtils.isEmpty(filter.getStatuses())
                         && filter.getStatuses().contains(OrderStatus.PROCESSING)) {
-                    query.orderBy(criteriaBuilder.asc(root.get("updatedDate")));
+                    query.orderBy(criteriaBuilder.desc(root.get("updatedDate")));
+                    query.orderBy(criteriaBuilder.desc(root.get("status")));
                 }
 
                 if (!ObjectUtils.isEmpty(filter.getStatuses())
