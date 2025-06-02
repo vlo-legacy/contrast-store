@@ -764,60 +764,31 @@ public class OrderServiceImpl implements OrderService {
         Order originalOrder = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã: " + orderId));
 
-        // Create a new order with the same store
-        Order newOrder = new Order();
-        newOrder.setOrderNumber(generateOrderNumber());
-        newOrder.setMember(member);
-        newOrder.setStore(originalOrder.getStore());
-        newOrder.setStatus(OrderStatus.PENDING);
-        newOrder.setPaymentStatus(PaymentStatus.PENDING);
-
-        // Copy all items from original order
-        BigDecimal totalAmount = BigDecimal.ZERO;
-
-        for (OrderItem originalItem : originalOrder.getItems()) {
-            OrderItem newItem = new OrderItem();
-
-            // Copy product information
-            newItem.setProduct(originalItem.getProduct());
-            newItem.setQuantity(originalItem.getQuantity());
-            newItem.setUnitPrice(originalItem.getUnitPrice());
-            newItem.setTotalPrice(originalItem.getTotalPrice());
-            newItem.setSpecialInstructions(originalItem.getSpecialInstructions());
-
-            // Copy selected options
-            if (originalItem.getSelectedOptions() != null && !originalItem.getSelectedOptions().isEmpty()) {
-                newItem.setSelectedOptions(new ArrayList<>(originalItem.getSelectedOptions()));
-            } else {
-                newItem.setSelectedOptions(new ArrayList<>());
-            }
-
-            // Add to new order
-            newOrder.addItem(newItem);
-
-            // Add to total order amount
-            totalAmount = totalAmount.add(newItem.getTotalPrice());
+        // Check if the original order belongs to the current user
+        if (!originalOrder.getMember().getId().equals(member.getId())) {
+            throw new BadRequestException("Bạn không có quyền đặt lại đơn hàng này");
         }
 
-        newOrder.setTotalAmount(totalAmount);
-        newOrder.setDiscountAmount(BigDecimal.ZERO); // No voucher applied for reorders initially
+        // Clear the current cart first
+        //cartService.clearCart();
 
-        // Save the new order
-        Order savedOrder = orderRepository.save(newOrder);
+        // Add all items from the original order to the cart
+        for (OrderItem originalItem : originalOrder.getItems()) {
+            CartItemReqDto cartItemReqDto = new CartItemReqDto();
+            cartItemReqDto.setProductId(originalItem.getProduct().getId());
+            cartItemReqDto.setQuantity(originalItem.getQuantity());
+            cartItemReqDto.setSpecialInstructions(originalItem.getSpecialInstructions());
+            
+            // Copy selected options if they exist
+            if (originalItem.getSelectedOptions() != null && !originalItem.getSelectedOptions().isEmpty()) {
+                cartItemReqDto.setSelectedOptions(new ArrayList<>(originalItem.getSelectedOptions()));
+            }
 
-//        // Send notification about the new order
-//        try {
-//            NotifyDto notifyDto = new NotifyDto();
-//            notifyDto.setUserId(userId);
-//            notifyDto.setTitle("Đơn hàng mới đã được tạo");
-//            notifyDto.setBody("Đơn hàng " + savedOrder.getOrderNumber() + " đã được tạo thành công.");
-//            kafkaProducerService.sendNotification(notifyDto);
-//        } catch (Exception e) {
-//            // Log error but don't fail the order creation
-//            System.err.println("Failed to send notification: " + e.getMessage());
-//        }
+            // Add item to cart
+            cartService.addItemToCart(cartItemReqDto);
+        }
 
-        return new ResponseDto(orderMapper.toDto(savedOrder));
+        return new ResponseDto("Đã thêm tất cả sản phẩm từ đơn hàng " + originalOrder.getOrderNumber() + " vào giỏ hàng");
     }
 
     @Override
