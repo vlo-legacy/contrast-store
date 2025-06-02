@@ -651,6 +651,7 @@ public class OrderServiceImpl implements OrderService {
                 if (walletResponseEntity.getStatusCode().is2xxSuccessful()) {
                     // Extract the ResponseDto from the response body
                     Object responseBody = walletResponseEntity.getBody();
+                    System.out.println("response payment--- "+responseBody);
                     
                     // Additional check: if the response body is a ResponseDto, check its code
                     if (responseBody instanceof ResponseDto) {
