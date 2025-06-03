@@ -41,8 +41,8 @@ public class AuthenticationFacadeImpl implements IAuthenticationFacade {
 		if (principal.hasClaim("phone_number")) {
 			builder.phoneNumber(principal.getClaimAsString("phone_number"));
 		}
-		if (principal.hasClaim("store")) {
-			builder.storeId(principal.getClaimAsString("store"));
+		if (principal.hasClaim("storeID")) {
+			builder.storeId(principal.getClaimAsString("storeID"));
 		}
 		
 		// For birth date, we might need to format it if it comes as a string
