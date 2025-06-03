@@ -17,5 +17,6 @@ public class CurrentUserDto {
     private String fullName;
     private String email;
     private String phoneNumber;
+    private String storeId;
     private LocalDate birthDate;
 }
