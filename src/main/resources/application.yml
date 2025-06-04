@@ -5,6 +5,12 @@ spring:
     url: jdbc:postgresql://192.168.24.101:5432/contrast
     username: postgres
     password: Haha123
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
   jpa:
     hibernate:
       ddl-auto: update
@@ -25,6 +31,21 @@ spring:
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      max-poll-records: 100
+      fetch-max-wait: 500
+      properties:
+        max.poll.interval.ms: 300000
+        session.timeout.ms: 30000
+        heartbeat.interval.ms: 3000
+        fetch.max.bytes: 52428800
+        max.partition.fetch.bytes: 1048576
+    producer:
+      batch-size: 16384
+      buffer-memory: 33554432
+      retries: 3
+      properties:
+        max.request.size: 1048576
+        linger.ms: 5
   cloud:
     openfeign:
       client:
