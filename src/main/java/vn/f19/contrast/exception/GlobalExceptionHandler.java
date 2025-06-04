@@ -20,7 +20,7 @@ public class GlobalExceptionHandler {
         errorData.put("timestamp", new Date());
         errorData.put("path", request.getDescription(false));
         
-        ResponseDto response = new ResponseDto(
+        ResponseDto response = ResponseDto.error(
             HttpStatus.INTERNAL_SERVER_ERROR.value(),
             ex.getMessage() != null ? ex.getMessage() : "Internal Server Error"
         );
@@ -35,7 +35,7 @@ public class GlobalExceptionHandler {
         errorData.put("timestamp", new Date());
         errorData.put("path", request.getDescription(false));
         
-        ResponseDto response = new ResponseDto(
+        ResponseDto response = ResponseDto.error(
             ex.getCode(),
             ex.getMessage() != null ? ex.getMessage() : "Not Found"
         );
@@ -50,7 +50,7 @@ public class GlobalExceptionHandler {
         errorData.put("timestamp", new Date());
         errorData.put("path", request.getDescription(false));
         
-        ResponseDto response = new ResponseDto(
+        ResponseDto response = ResponseDto.error(
             ex.getCode(),
             ex.getMessage() != null ? ex.getMessage() : "Bad Request"
         );

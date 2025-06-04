@@ -58,6 +58,13 @@ spring:
       poll-timeout: 3000
       ack-mode: record
       missing-topics-fatal: false
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connectTimeout: 5000
+            readTimeout: 5000
 minio:
   url: http://192.168.24.101:9000
   accessKey: 600cMQlpE1fE98Ffrzik
@@ -79,6 +86,8 @@ service:
     url: http://localhost:8089
   membership:
     url: http://localhost:8090
+  user:
+    url: http://localhost:8080
 
 contrast:
   services:
@@ -89,3 +98,4 @@ contrast:
 kafka:
   topic:
     payment-success: Payment-Success-Test
+
