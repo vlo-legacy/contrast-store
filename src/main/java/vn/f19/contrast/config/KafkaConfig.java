@@ -81,16 +81,15 @@ public class KafkaConfig {
         configProps.put(ConsumerConfig.FETCH_MIN_BYTES_CONFIG, 1024); // 1KB minimum fetch
         configProps.put(ConsumerConfig.FETCH_MAX_WAIT_MS_CONFIG, 500); // Wait max 500ms
         configProps.put(ConsumerConfig.MAX_PARTITION_FETCH_BYTES_CONFIG, 1048576); // 1MB max per partition
-        configProps.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 100); // Limit records per poll to prevent memory issues
-        configProps.put(ConsumerConfig.MAX_POLL_INTERVAL_MS_CONFIG, 300000); // 5 minutes max poll interval
+        configProps.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 50); // Reduced from 100 to prevent timeout
+        configProps.put(ConsumerConfig.MAX_POLL_INTERVAL_MS_CONFIG, 600000); // 10 minutes max poll interval
         
         // Session and heartbeat configuration
         configProps.put(ConsumerConfig.SESSION_TIMEOUT_MS_CONFIG, 30000); // 30 seconds
-        configProps.put(ConsumerConfig.HEARTBEAT_INTERVAL_MS_CONFIG, 10000); // 10 seconds
+        configProps.put(ConsumerConfig.HEARTBEAT_INTERVAL_MS_CONFIG, 3000); // 3 seconds for faster heartbeat
         
-        // Enable auto commit but with reasonable interval
-        configProps.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, true);
-        configProps.put(ConsumerConfig.AUTO_COMMIT_INTERVAL_MS_CONFIG, 5000); // 5 seconds
+        // Disable auto commit for manual control
+        configProps.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
         
         // Connection settings
         configProps.put(ConsumerConfig.CONNECTIONS_MAX_IDLE_MS_CONFIG, 540000); // 9 minutes
@@ -106,13 +105,13 @@ public class KafkaConfig {
         
         factory.setConsumerFactory(consumerFactory());
         
-        // Concurrency settings - limit to prevent memory issues
-        factory.setConcurrency(2); // Limit concurrent consumers
+        // Concurrency settings - reduce to prevent overload
+        factory.setConcurrency(1); // Reduced from 2 to 1 for better stability
         
         // Container properties
         ContainerProperties containerProps = factory.getContainerProperties();
         containerProps.setPollTimeout(3000); // 3 seconds poll timeout
-        containerProps.setAckMode(ContainerProperties.AckMode.BATCH); // Batch acknowledgment
+        containerProps.setAckMode(ContainerProperties.AckMode.MANUAL_IMMEDIATE); // Manual acknowledgment for better control
         
         // Error handling with exponential backoff
         ExponentialBackOffWithMaxRetries backOff = new ExponentialBackOffWithMaxRetries(3);
