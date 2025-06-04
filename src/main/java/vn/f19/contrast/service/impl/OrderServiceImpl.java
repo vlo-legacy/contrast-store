@@ -341,60 +341,60 @@ public class OrderServiceImpl implements OrderService {
         return new ResponseDto("Đơn hàng đã được hủy thành công");
     }
 
-    @Override
-    public ResponseDto getAvailableTimeSlots(Long storeId, LocalDate date) {
-        // Verify the store exists and get its data
-        Store store = storeRepository.findById(storeId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + storeId));
-
-        // Get the current date and time
-        LocalDate today = LocalDate.now();
-        LocalDateTime now = LocalDateTime.now();
-
-        // Define time slots (each slot is 15 minutes)
-        List<TimeSlotResDto> timeSlots = new ArrayList<>();
-
-        // Parse store hours from the Store entity
-        LocalTime openTime;
-        LocalTime closeTime;
-
-        try {
-            // Parse the opening hours (expected format "HH:mm")
-            openTime = store.getOpenHours() != null ?
-                    LocalTime.parse(store.getOpenHours()) :
-                    LocalTime.of(8, 0); // Default if not specified
-
-            // Parse the closing hours (expected format "HH:mm")
-            closeTime = store.getCloseHours() != null ?
-                    LocalTime.parse(store.getCloseHours()) :
-                    LocalTime.of(22, 0); // Default if not specified
-        } catch (Exception e) {
-            // Handle parsing error by using default hours
-            openTime = LocalTime.of(8, 0);
-            closeTime = LocalTime.of(22, 0);
-        }
-
-        // Generate time slots in 15-minute intervals
-        for (LocalTime time = openTime; time.isBefore(closeTime); time = time.plusMinutes(15)) {
-            LocalTime endTime = time.plusMinutes(15);
-
-            // Check availability
-            boolean isAvailable = true;
-
-            // If the slot is for today and it's already past, mark as unavailable
-            if (date.equals(today) && (time.isBefore(now.toLocalTime()) || time.equals(now.toLocalTime()))) {
-                isAvailable = false;
-            }
-
-            // Here we could also check the number of existing orders for this time slot
-            // and mark as unavailable if it exceeds the store capacity
-            // This would require a query to count orders by store ID and time slot
-
-            timeSlots.add(new TimeSlotResDto(time, endTime, isAvailable));
-        }
-
-        return new ResponseDto(timeSlots);
-    }
+//    @Override
+//    public ResponseDto getAvailableTimeSlots(Long storeId, LocalDate date) {
+//        // Verify the store exists and get its data
+//        Store store = storeRepository.findById(storeId)
+//                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + storeId));
+//
+//        // Get the current date and time
+//        LocalDate today = LocalDate.now();
+//        LocalDateTime now = LocalDateTime.now();
+//
+//        // Define time slots (each slot is 15 minutes)
+//        List<TimeSlotResDto> timeSlots = new ArrayList<>();
+//
+//        // Parse store hours from the Store entity
+//        LocalTime openTime;
+//        LocalTime closeTime;
+//
+//        try {
+//            // Parse the opening hours (expected format "HH:mm")
+//            openTime = store.getOpenHours() != null ?
+//                    LocalTime.parse(store.getOpenHours()) :
+//                    LocalTime.of(8, 0); // Default if not specified
+//
+//            // Parse the closing hours (expected format "HH:mm")
+//            closeTime = store.getCloseHours() != null ?
+//                    LocalTime.parse(store.getCloseHours()) :
+//                    LocalTime.of(22, 0); // Default if not specified
+//        } catch (Exception e) {
+//            // Handle parsing error by using default hours
+//            openTime = LocalTime.of(8, 0);
+//            closeTime = LocalTime.of(22, 0);
+//        }
+//
+//        // Generate time slots in 15-minute intervals
+//        for (LocalTime time = openTime; time.isBefore(closeTime); time = time.plusMinutes(15)) {
+//            LocalTime endTime = time.plusMinutes(15);
+//
+//            // Check availability
+//            boolean isAvailable = true;
+//
+//            // If the slot is for today and it's already past, mark as unavailable
+//            if (date.equals(today) && (time.isBefore(now.toLocalTime()) || time.equals(now.toLocalTime()))) {
+//                isAvailable = false;
+//            }
+//
+//            // Here we could also check the number of existing orders for this time slot
+//            // and mark as unavailable if it exceeds the store capacity
+//            // This would require a query to count orders by store ID and time slot
+//
+//            timeSlots.add(new TimeSlotResDto(time, endTime, isAvailable));
+//        }
+//
+//        return new ResponseDto(timeSlots);
+//    }
 
     @Override
     @Transactional(readOnly = true)

@@ -220,7 +220,7 @@ public class OrderController {
             @Parameter(description = "Ngày cần lấy khung giờ (định dạng: yyyy-MM-dd)", example = "2023-06-15") 
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         
-        return ResponseEntity.ok(orderService.getAvailableTimeSlots(storeId, date));
+        return ResponseEntity.ok(null);
     }
     
     @GetMapping("/store/{storeId}")
