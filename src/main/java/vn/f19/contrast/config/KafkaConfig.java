@@ -47,7 +47,7 @@ public class KafkaConfig {
         configProps.put(ProducerConfig.COMPRESSION_TYPE_CONFIG, "snappy"); // Enable compression
         
         // Reliability settings
-        configProps.put(ProducerConfig.ACKS_CONFIG, "1"); // Wait for leader acknowledgment
+        configProps.put(ProducerConfig.ACKS_CONFIG, "all"); // Wait for all in-sync replicas (required for idempotence)
         configProps.put(ProducerConfig.RETRIES_CONFIG, 3);
         configProps.put(ProducerConfig.RETRY_BACKOFF_MS_CONFIG, 1000);
         configProps.put(ProducerConfig.REQUEST_TIMEOUT_MS_CONFIG, 30000);
@@ -55,7 +55,7 @@ public class KafkaConfig {
         
         // Enable idempotence to prevent duplicates
         configProps.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true);
-        configProps.put(ProducerConfig.MAX_IN_FLIGHT_REQUESTS_PER_CONNECTION, 1);
+        configProps.put(ProducerConfig.MAX_IN_FLIGHT_REQUESTS_PER_CONNECTION, 5); // Can be up to 5 with idempotence
         
         return new DefaultKafkaProducerFactory<>(configProps);
     }

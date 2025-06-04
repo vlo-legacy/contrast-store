@@ -44,14 +44,14 @@ spring:
       compression-type: snappy
       linger-ms: 10
       # Reliability settings
-      acks: 1
+      acks: all
       retries: 3
       retry-backoff-ms: 1000
       request-timeout-ms: 30000
       delivery-timeout-ms: 120000
       # Enable idempotence
       enable-idempotence: true
-      max-in-flight-requests-per-connection: 1
+      max-in-flight-requests-per-connection: 5
     # Global settings
     properties:
       retry.backoff.ms: 1000
