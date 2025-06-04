@@ -39,4 +39,6 @@ public interface OrderService {
     ResponseDto getOrdersByStore(Long storeId, int page, int size);
     ResponseDto processOrderPayment(Long orderId, String voucherCode);
     ResponseDto reorder(Long orderId);
+
+    ResponseDto getOrderStatistics();
 }

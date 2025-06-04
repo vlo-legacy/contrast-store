@@ -9,11 +9,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.parameters.P;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ObjectUtils;
 import vn.f19.contrast.client.MembershipClient;
+import vn.f19.contrast.client.UserClient;
 import vn.f19.contrast.client.WalletClient;
 import vn.f19.contrast.constant.OrderStatus;
 import vn.f19.contrast.constant.PaymentStatus;
@@ -34,15 +34,14 @@ import vn.f19.contrast.service.CartService;
 import vn.f19.contrast.service.IAuthenticationFacade;
 import vn.f19.contrast.service.OrderService;
 import vn.f19.contrast.service.kafka.KafkaProducerService;
+import vn.f19.contrast.dto.res.OrderStatisticsDto;
+import vn.f19.contrast.dto.res.UserStatisticsDto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -61,6 +60,7 @@ public class OrderServiceImpl implements OrderService {
     private final WalletClient walletClient;
     private final MembershipClient membershipClient;
     private final KafkaProducerService kafkaProducerService;
+    private final UserClient userClient;
 
     @Override
     @Transactional
@@ -300,7 +300,7 @@ public class OrderServiceImpl implements OrderService {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã: " + id));
         if(OrderStatus.CANCELLED.equals(order.getStatus())){
-            return new ResponseDto(500,"Đơn hàng đã hủy");
+            return ResponseDto.error(500,"Đơn hàng đã hủy");
         }
 
         // If order used a voucher, update its status
@@ -625,17 +625,17 @@ public class OrderServiceImpl implements OrderService {
 
         // Check if order is already paid
         if (PaymentStatus.PAID.equals(order.getPaymentStatus())) {
-            return new ResponseDto(500,"Đơn hàng này đã được thanh toán");
+            return ResponseDto.error(500,"Đơn hàng này đã được thanh toán");
         }
 
         // Check if order is cancelled
         if (OrderStatus.CANCELLED.equals(order.getStatus())) {
-            return new ResponseDto(500,"Không thể thanh toán cho đơn hàng đã bị hủy");
+            return ResponseDto.error(500,"Không thể thanh toán cho đơn hàng đã bị hủy");
         }
 
         // Check if payment is already being processed
         if (PaymentStatus.PROCESSING.equals(order.getPaymentStatus())) {
-            return new ResponseDto(500,"Thanh toán đang được xử lý, vui lòng chờ");
+            return ResponseDto.error(500,"Thanh toán đang được xử lý, vui lòng chờ");
         }
 
         try {
@@ -669,7 +669,7 @@ public class OrderServiceImpl implements OrderService {
                         if (errorMessage == null || errorMessage.isEmpty()) {
                             errorMessage = "Lỗi xử lý thanh toán từ ví điện tử";
                         }
-                        return new ResponseDto(500,errorMessage);
+                        return ResponseDto.error(500,errorMessage);
                     }
                 }
 
@@ -864,5 +864,41 @@ public class OrderServiceImpl implements OrderService {
 
             return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
         };
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto getOrderStatistics() {
+        // Get order statistics
+        Long totalOrders = orderRepository.count();
+        Long totalProducts = productRepository.count();
+        Long pendingOrders = orderRepository.countByStatus(OrderStatus.PENDING);
+        Long processingOrders = orderRepository.countByStatus(OrderStatus.PROCESSING);
+        Long completedOrders = orderRepository.countByStatus(OrderStatus.COMPLETED);
+        Long cancelledOrders = orderRepository.countByStatus(OrderStatus.CANCELLED);
+
+        // Get user statistics from user service
+        ResponseEntity<ResponseDto> userStatsResponse = userClient.getStatistics();
+        UserStatisticsDto userStatistics = null;
+        if (userStatsResponse != null && userStatsResponse.getBody() != null && userStatsResponse.getBody().getData() != null) {
+            Map<String, Object> data = (Map<String, Object>) userStatsResponse.getBody().getData();
+            userStatistics = new UserStatisticsDto(
+                ((Number) data.get("totalCustomers")).longValue(),
+                ((Number) data.get("totalActiveCustomers")).longValue(),
+                ((Number) data.get("totalNewCustomersToday")).longValue()
+            );
+        }
+
+        OrderStatisticsDto statistics = new OrderStatisticsDto(
+            totalOrders,
+            totalProducts,
+            pendingOrders,
+            processingOrders,
+            completedOrders,
+            cancelledOrders,
+            userStatistics
+        );
+
+        return new ResponseDto(statistics);
     }
 } 

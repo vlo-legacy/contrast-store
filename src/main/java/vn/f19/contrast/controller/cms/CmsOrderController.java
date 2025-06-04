@@ -74,4 +74,15 @@ public class CmsOrderController {
             Pageable pageable) {
         return ResponseEntity.ok(orderService.getOrdersByStatus(orderByStatusFilter, pageable));
     }
+
+    @GetMapping("/statistics")
+    @Operation(summary = "Thống kê số lượng đơn hàng và sản phẩm", description = "Lấy thống kê tổng số đơn hàng và sản phẩm")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Lấy thống kê thành công",
+                    content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ResponseDto.class))}),
+            @ApiResponse(responseCode = "500", description = "Lỗi server")
+    })
+    public ResponseEntity<ResponseDto> getOrderStatistics() {
+        return ResponseEntity.ok(orderService.getOrderStatistics());
+    }
 }

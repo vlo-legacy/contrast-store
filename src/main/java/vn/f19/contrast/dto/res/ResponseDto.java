@@ -2,11 +2,12 @@ package vn.f19.contrast.dto.res;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Data
 @AllArgsConstructor
+@NoArgsConstructor
 public class ResponseDto {
-
     private int code;
     private String msg;
     private Object data;
@@ -17,9 +18,23 @@ public class ResponseDto {
         this.data = data;
     }
 
-    public ResponseDto(int code,String msg) {
-        this.code = code;
-        this.msg = msg;
-        this.data = null;
+    public static ResponseDto success(Object data) {
+        return new ResponseDto(200, "OK", data);
+    }
+
+    public static ResponseDto error(String message) {
+        return new ResponseDto(400, message, null);
+    }
+    
+    public static ResponseDto error(int code, String message) {
+        return new ResponseDto(code, message, null);
+    }
+    
+    public static ResponseDto warning(String message) {
+        return new ResponseDto(200, message, null);
+    }
+    
+    public static ResponseDto warning(String message, Object data) {
+        return new ResponseDto(200, message, data);
     }
 }

@@ -46,4 +46,6 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
      */
     @Query("SELECT DISTINCT o.member.userId FROM Order o WHERE o.createdDate >= :date AND o.status = 'COMPLETED'")
     List<String> findDistinctUserIdsWithOrdersAfter(@Param("date") Date date);
+
+    Long countByStatus(OrderStatus status);
 }  
