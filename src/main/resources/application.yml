@@ -31,21 +31,33 @@ spring:
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      max-poll-records: 100
+      max-poll-records: 10
       fetch-max-wait: 500
+      enable-auto-commit: true
+      auto-commit-interval: 5000
       properties:
+        fetch.max.bytes: 1048576
+        max.partition.fetch.bytes: 65536
         max.poll.interval.ms: 300000
         session.timeout.ms: 30000
         heartbeat.interval.ms: 3000
-        fetch.max.bytes: 52428800
-        max.partition.fetch.bytes: 1048576
+        connections.max.idle.ms: 540000
+        receive.buffer.bytes: 32768
+        send.buffer.bytes: 32768
     producer:
       batch-size: 16384
-      buffer-memory: 33554432
+      buffer-memory: 8388608
       retries: 3
       properties:
         max.request.size: 1048576
         linger.ms: 5
+        compression.type: snappy
+        acks: 1
+    listener:
+      concurrency: 1
+      poll-timeout: 3000
+      ack-mode: record
+      missing-topics-fatal: false
 minio:
   url: http://192.168.24.101:9000
   accessKey: 600cMQlpE1fE98Ffrzik

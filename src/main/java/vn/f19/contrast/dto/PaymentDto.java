@@ -15,6 +15,8 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 @NoArgsConstructor
 public class PaymentDto {
+    private static final ObjectMapper SHARED_MAPPER = new ObjectMapper();
+    
     private Long walletTxnId;
     private BigDecimal amount;
     private Long orderId;
@@ -23,10 +25,10 @@ public class PaymentDto {
     /**
      * Constructor for string-based deserialization
      * This addresses the Jackson error: "no String-argument constructor/factory method to deserialize from String value"
+     * FIXED: Using shared ObjectMapper to prevent memory leaks
      */
     public PaymentDto(String json) throws JsonProcessingException {
-        ObjectMapper mapper = new ObjectMapper();
-        JsonNode jsonNode = mapper.readTree(json);
+        JsonNode jsonNode = SHARED_MAPPER.readTree(json);
         
         if (jsonNode.has("walletTxnId")) {
             this.walletTxnId = jsonNode.get("walletTxnId").asLong();
