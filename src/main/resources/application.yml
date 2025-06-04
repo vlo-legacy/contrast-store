@@ -25,6 +25,38 @@ spring:
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # Memory optimization settings
+      max-poll-records: 100
+      fetch-min-size: 1024
+      fetch-max-wait: 500ms
+      heartbeat-interval: 10s
+      session-timeout: 30s
+      # Connection settings
+      connections-max-idle: 540s
+      enable-auto-commit: true
+      auto-commit-interval: 5s
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      # Performance and memory optimization
+      batch-size: 16384
+      buffer-memory: 33554432
+      compression-type: snappy
+      linger-ms: 10
+      # Reliability settings
+      acks: 1
+      retries: 3
+      retry-backoff-ms: 1000
+      request-timeout-ms: 30000
+      delivery-timeout-ms: 120000
+      # Enable idempotence
+      enable-idempotence: true
+      max-in-flight-requests-per-connection: 1
+    # Global settings
+    properties:
+      retry.backoff.ms: 1000
+      reconnect.backoff.ms: 1000
+      reconnect.backoff.max.ms: 10000
 minio:
   url: http://192.168.24.101:9000
   accessKey: 600cMQlpE1fE98Ffrzik
@@ -56,3 +88,16 @@ contrast:
 kafka:
   topic:
     payment-success: Payment-Success-Test
+    notify-create: Notify-Create-Test
+  # Consumer configuration
+  consumer:
+    concurrency: 2
+    poll-timeout: 3000
+    auto-startup: true
+  # Error handling
+  retry:
+    attempts: 3
+    backoff:
+      initial-interval: 1000
+      max-interval: 30000
+      multiplier: 2.0

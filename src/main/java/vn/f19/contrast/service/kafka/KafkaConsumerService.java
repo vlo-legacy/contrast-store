@@ -6,6 +6,13 @@ import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.annotation.RetryableTopic;
+import org.springframework.kafka.retrytopic.TopicSuffixingStrategy;
+import org.springframework.kafka.support.Acknowledgment;
+import org.springframework.kafka.support.KafkaHeaders;
+import org.springframework.messaging.handler.annotation.Header;
+import org.springframework.messaging.handler.annotation.Payload;
+import org.springframework.retry.annotation.Backoff;
 import org.springframework.stereotype.Service;
 import vn.f19.contrast.dto.PaymentDto;
 import vn.f19.contrast.service.OrderService;
@@ -18,11 +25,37 @@ public class KafkaConsumerService {
     private final OrderService orderService;
     private final ObjectMapper objectMapper;
 
-    @KafkaListener(topics = "${kafka.topic.payment-success:Payment-Success-Test}", 
-                  groupId = "${spring.kafka.consumer.group-id:contrast-store}")
-    public void consumePaymentEvent(String message) {
+    @RetryableTopic(
+        attempts = "${kafka.retry.attempts:3}",
+        backoff = @Backoff(
+            delayExpression = "${kafka.retry.backoff.initial-interval:1000}",
+            multiplierExpression = "${kafka.retry.backoff.multiplier:2.0}",
+            maxDelayExpression = "${kafka.retry.backoff.max-interval:30000}"
+        ),
+        topicSuffixingStrategy = TopicSuffixingStrategy.SUFFIX_WITH_INDEX_VALUE,
+        include = {Exception.class}
+    )
+    @KafkaListener(
+        topics = "${kafka.topic.payment-success:Payment-Success-Test}", 
+        groupId = "${spring.kafka.consumer.group-id:contrast-store}",
+        concurrency = "${kafka.consumer.concurrency:2}"
+    )
+    public void consumePaymentEvent(
+            @Payload String message,
+            @Header(KafkaHeaders.RECEIVED_TOPIC) String topic,
+            @Header(KafkaHeaders.RECEIVED_PARTITION) Integer partition,
+            @Header(KafkaHeaders.OFFSET) Long offset,
+            Acknowledgment acknowledgment) {
+        
+        log.info("Received payment event from topic: {}, partition: {}, offset: {}, message: {}", 
+                topic, partition, offset, message);
+        
         try {
-            log.info("Received payment event: {}", message);
+            // Validate message is not null or empty
+            if (message == null || message.trim().isEmpty()) {
+                log.warn("Received null or empty message, skipping processing");
+                return;
+            }
             
             PaymentDto paymentDto;
             try {
@@ -34,7 +67,13 @@ public class KafkaConsumerService {
                 paymentDto = new PaymentDto(message);
             }
             
-            if (paymentDto.getOrderId() != null && "SUCCESS".equals(paymentDto.getStatus())) {
+            // Validate payment data
+            if (paymentDto.getOrderId() == null) {
+                log.warn("Payment event missing order ID: {}", message);
+                return;
+            }
+            
+            if ("SUCCESS".equals(paymentDto.getStatus())) {
                 // Update order payment status to PAID
                 orderService.updatePaymentStatus(paymentDto.getOrderId(), "PAID");
                 
@@ -43,12 +82,20 @@ public class KafkaConsumerService {
                 
                 log.info("Successfully processed payment for order ID: {}", paymentDto.getOrderId());
             } else {
-                log.warn("Invalid payment event: {}", message);
+                log.warn("Payment event with non-success status: {}", message);
             }
+            
+            // Manual acknowledgment for better control
+            if (acknowledgment != null) {
+                acknowledgment.acknowledge();
+            }
+            
         } catch (JsonProcessingException e) {
-            log.error("Error processing payment event: {}", e.getMessage(), e);
+            log.error("Error processing payment event JSON: {}, message: {}", e.getMessage(), message, e);
+            throw new RuntimeException("Failed to parse payment event", e);
         } catch (Exception e) {
-            log.error("Unexpected error processing payment event: {}", e.getMessage(), e);
+            log.error("Unexpected error processing payment event: {}, message: {}", e.getMessage(), message, e);
+            throw new RuntimeException("Failed to process payment event", e);
         }
     }
 } 
