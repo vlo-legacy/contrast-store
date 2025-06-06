@@ -16,7 +16,7 @@ public class KafkaProducerService {
 
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final ObjectMapper objectMapper;
-    @Value("${kafka.topic.notify-create:Notify-Create-Test}")
+    @Value("${kafka.topic.notify-create:Notify-Create}")
     private String notifyTopic;
 
     public void sendMessage(String topic, String message) {
