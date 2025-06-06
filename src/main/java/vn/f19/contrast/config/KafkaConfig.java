@@ -93,8 +93,6 @@ public class KafkaConfig {
         // Memory optimization
         configProps.put(ProducerConfig.BUFFER_MEMORY_CONFIG, 8388608); // 8MB
         configProps.put(ProducerConfig.BATCH_SIZE_CONFIG, 16384);
-        configProps.put(ProducerConfig.LINGER_MS_CONFIG, 5);
-        configProps.put(ProducerConfig.COMPRESSION_TYPE_CONFIG, "snappy");
         
         // Reliability settings
         configProps.put(ProducerConfig.ACKS_CONFIG, "1");
