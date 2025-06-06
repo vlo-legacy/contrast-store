@@ -267,6 +267,10 @@ public class OrderServiceImpl implements OrderService {
             memberVoucher.setStatus(VoucherStatus.USED);
             memberVoucherRepository.save(memberVoucher);
         }
+        if (OrderStatus.CANCELLED.equals(newStatus)) {
+            cancelOrder(id);
+        }
+
 
         order.setStatus(newStatus);
         Order updatedOrder = orderRepository.save(order);
