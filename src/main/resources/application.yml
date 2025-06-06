@@ -97,5 +97,6 @@ contrast:
 
 kafka:
   topic:
-    payment-success: Payment-Success-Test
+    payment-success: Payment-Success
+    notify-create: Notify-Create
 

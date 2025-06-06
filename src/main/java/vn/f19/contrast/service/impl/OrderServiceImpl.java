@@ -667,7 +667,7 @@ public class OrderServiceImpl implements OrderService {
                         // Payment failed due to wallet service error
                         String errorMessage = (String) responseBody.get("msg");
                         if (errorMessage == null || errorMessage.isEmpty()) {
-                            errorMessage = "Lỗi xử lý thanh toán từ ví điện tử";
+                            errorMessage = "Lỗi xử lý thanh toán";
                         }
                         return ResponseDto.error(500,errorMessage);
                     }
