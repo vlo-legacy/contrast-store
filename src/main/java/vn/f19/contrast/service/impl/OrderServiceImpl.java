@@ -2,6 +2,7 @@ package vn.f19.contrast.service.impl;
 
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -45,6 +46,7 @@ import java.util.*;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class OrderServiceImpl implements OrderService {
 
     private final OrderRepository orderRepository;
@@ -270,6 +272,7 @@ public class OrderServiceImpl implements OrderService {
         Order updatedOrder = orderRepository.save(order);
 
         NotifyDto notifyDto = new NotifyDto(order);
+        log.info("orderID:{}",order.getCreatedBy());
         if (StringUtils.isNotBlank(notifyDto.getUserId())) {
             kafkaProducerService.sendNotify(notifyDto);
         }
