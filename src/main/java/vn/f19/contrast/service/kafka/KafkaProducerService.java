@@ -26,6 +26,7 @@ public class KafkaProducerService {
     public void sendNotify(NotifyDto dto) {
         String message = null;
         try {
+            System.out.println("Send notify to topic : " + notifyTopic);
             message = objectMapper.writeValueAsString(dto);
             kafkaTemplate.send(notifyTopic, message);
         } catch (JsonProcessingException e) {
