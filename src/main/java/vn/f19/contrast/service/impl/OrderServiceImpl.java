@@ -267,18 +267,17 @@ public class OrderServiceImpl implements OrderService {
             memberVoucher.setStatus(VoucherStatus.USED);
             memberVoucherRepository.save(memberVoucher);
         }
+        Order updatedOrder=null;
         if (OrderStatus.CANCELLED.equals(newStatus)) {
+            order.setStatus(newStatus);
+            updatedOrder = orderRepository.save(order);
+            NotifyDto notifyDto = new NotifyDto(order);
+            log.info("orderID:{}",order.getCreatedBy());
+            if (StringUtils.isNotBlank(notifyDto.getUserId())) {
+                kafkaProducerService.sendNotify(notifyDto);
+            }
+        }else{
             cancelOrder(id);
-        }
-
-
-        order.setStatus(newStatus);
-        Order updatedOrder = orderRepository.save(order);
-
-        NotifyDto notifyDto = new NotifyDto(order);
-        log.info("orderID:{}",order.getCreatedBy());
-        if (StringUtils.isNotBlank(notifyDto.getUserId())) {
-            kafkaProducerService.sendNotify(notifyDto);
         }
 
         return new ResponseDto(orderMapper.toDto(updatedOrder));
@@ -344,6 +343,8 @@ public class OrderServiceImpl implements OrderService {
                 // Consider creating a record in a retry table
             }
         }
+        NotifyDto notifyDto = new NotifyDto(order);
+        kafkaProducerService.sendCancelOrder(notifyDto);
 
         return new ResponseDto("Đơn hàng đã được hủy thành công");
     }

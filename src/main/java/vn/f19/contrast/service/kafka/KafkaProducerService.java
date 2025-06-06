@@ -18,6 +18,8 @@ public class KafkaProducerService {
     private final ObjectMapper objectMapper;
     @Value("${kafka.topic.notify-create:Notify-Create}")
     private String notifyTopic;
+    @Value("${kafka.topic.order-cancel:Order-Cancel}")
+    private String cancelTopic;
 
     public void sendMessage(String topic, String message) {
         kafkaTemplate.send(topic, message);
@@ -29,6 +31,17 @@ public class KafkaProducerService {
             System.out.println("Send notify to topic : " + notifyTopic);
             message = objectMapper.writeValueAsString(dto);
             kafkaTemplate.send(notifyTopic, message);
+        } catch (JsonProcessingException e) {
+            log.error(e.getMessage(), e);
+        }
+
+    }
+    public void sendCancelOrder(NotifyDto dto) {
+        String message = null;
+        try {
+            System.out.println("Send notify to topic : " + cancelTopic);
+            message = objectMapper.writeValueAsString(dto);
+            kafkaTemplate.send(cancelTopic, message);
         } catch (JsonProcessingException e) {
             log.error(e.getMessage(), e);
         }
