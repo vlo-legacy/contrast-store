@@ -99,4 +99,5 @@ kafka:
   topic:
     payment-success: Payment-Success
     notify-create: Notify-Create
+    order-cancel: Order-Cancel
 

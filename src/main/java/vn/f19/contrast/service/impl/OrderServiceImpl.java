@@ -276,7 +276,7 @@ public class OrderServiceImpl implements OrderService {
             if (StringUtils.isNotBlank(notifyDto.getUserId())) {
                 kafkaProducerService.sendNotify(notifyDto);
             }
-        }else{
+        } else {
             cancelOrder(id);
         }
 
