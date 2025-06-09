@@ -31,7 +31,7 @@ public class Product extends Audit {
     @Column(columnDefinition = "TEXT")
     private String description;
 
-    @Column(nullable = false, precision = 19, scale = 2)
+    @Column(nullable = false, precision = 19)
     private BigDecimal price;
 
     @Column(nullable = false)
