@@ -6,7 +6,6 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,8 +30,8 @@ public class Product extends Audit {
     @Column(columnDefinition = "TEXT")
     private String description;
 
-    @Column(nullable = false, precision = 19, scale = 2)
-    private BigDecimal price;
+    @Column(nullable = false)
+    private Long price;
 
     @Column(nullable = false)
     private String imageUrl;
@@ -43,7 +42,7 @@ public class Product extends Audit {
 
     private Integer discountPercentage = 0;
 
-    private BigDecimal discountedPrice;
+    private Long discountedPrice;
 
     @Column(nullable = false)
     private Boolean isAvailable = true;

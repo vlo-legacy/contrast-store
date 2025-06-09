@@ -5,7 +5,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,10 +31,10 @@ public class CartItem extends Audit {
     private Integer quantity;
 
     @Column(nullable = false)
-    private BigDecimal unitPrice;
+    private Long unitPrice;
 
     @Column(nullable = false)
-    private BigDecimal totalPrice;
+    private Long totalPrice;
 
     @ElementCollection
     @CollectionTable(name = "cart_item_options", 
@@ -47,6 +46,6 @@ public class CartItem extends Audit {
 
     // Helper method to calculate total price
     public void calculateTotalPrice() {
-        this.totalPrice = this.unitPrice.multiply(BigDecimal.valueOf(this.quantity));
+        this.totalPrice = this.unitPrice * this.quantity;
     }
 }

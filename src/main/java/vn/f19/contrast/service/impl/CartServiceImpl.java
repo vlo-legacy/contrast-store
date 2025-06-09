@@ -18,7 +18,7 @@ import vn.f19.contrast.service.CartService;
 import vn.f19.contrast.service.IAuthenticationFacade;
 import vn.f19.contrast.mapper.ProductOptionMapper;
 
-import java.math.BigDecimal;
+
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -85,7 +85,7 @@ public class CartServiceImpl implements CartService {
         cartItem.setQuantity(cartItem.getQuantity() + cartItemReqDto.getQuantity());
         
         // Get product price (applying discount if applicable)
-        BigDecimal unitPrice = Boolean.TRUE.equals(product.getIsDiscounted()) && product.getDiscountedPrice() != null
+        Long unitPrice = Boolean.TRUE.equals(product.getIsDiscounted()) && product.getDiscountedPrice() != null
                 ? product.getDiscountedPrice()
                 : product.getPrice();
         
@@ -97,7 +97,7 @@ public class CartServiceImpl implements CartService {
         }
         
         // Process selected options
-        BigDecimal optionsPrice = BigDecimal.ZERO;
+        Long optionsPrice = 0L;
         if (cartItemReqDto.getSelectedOptions() != null && !cartItemReqDto.getSelectedOptions().isEmpty()) {
             cartItem.setSelectedOptions(cartItemReqDto.getSelectedOptions());
             
@@ -106,12 +106,12 @@ public class CartServiceImpl implements CartService {
                 ProductOption option = productOptionRepository.findById(optionId)
                         .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tùy chọn sản phẩm với mã: " + optionId));
                 
-                optionsPrice = optionsPrice.add(option.getAdditionalPrice());
+                optionsPrice += option.getAdditionalPrice();
             }
         }
         
         // Calculate total price for this item
-        BigDecimal itemTotal = unitPrice.add(optionsPrice).multiply(BigDecimal.valueOf(cartItem.getQuantity()));
+        Long itemTotal = (unitPrice + optionsPrice) * cartItem.getQuantity();
         cartItem.setTotalPrice(itemTotal);
         
         // Add to cart if new item
@@ -153,7 +153,7 @@ public class CartServiceImpl implements CartService {
         cartItem.setQuantity(cartItemReqDto.getQuantity());
         
         // Get product price (applying discount if applicable)
-        BigDecimal unitPrice = Boolean.TRUE.equals(product.getIsDiscounted()) && product.getDiscountedPrice() != null
+        Long unitPrice = Boolean.TRUE.equals(product.getIsDiscounted()) && product.getDiscountedPrice() != null
                 ? product.getDiscountedPrice()
                 : product.getPrice();
         
@@ -161,7 +161,7 @@ public class CartServiceImpl implements CartService {
         cartItem.setSpecialInstructions(cartItemReqDto.getSpecialInstructions());
         
         // Process selected options
-        BigDecimal optionsPrice = BigDecimal.ZERO;
+        Long optionsPrice = 0L;
         if (cartItemReqDto.getSelectedOptions() != null && !cartItemReqDto.getSelectedOptions().isEmpty()) {
             cartItem.setSelectedOptions(cartItemReqDto.getSelectedOptions());
             
@@ -170,14 +170,14 @@ public class CartServiceImpl implements CartService {
                 ProductOption option = productOptionRepository.findById(optionId)
                         .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tùy chọn sản phẩm với mã: " + optionId));
                 
-                optionsPrice = optionsPrice.add(option.getAdditionalPrice());
+                optionsPrice += option.getAdditionalPrice();
             }
         } else {
             cartItem.setSelectedOptions(new ArrayList<>());
         }
         
         // Calculate total price for this item
-        BigDecimal itemTotal = unitPrice.add(optionsPrice).multiply(BigDecimal.valueOf(cartItemReqDto.getQuantity()));
+        Long itemTotal = (unitPrice + optionsPrice) * cartItemReqDto.getQuantity();
         cartItem.setTotalPrice(itemTotal);
         
         // Save cart and update total
@@ -229,7 +229,7 @@ public class CartServiceImpl implements CartService {
         // If cart exists, clear it
         if (cart != null) {
             cart.getItems().clear();
-            cart.setTotalAmount(BigDecimal.ZERO);
+            cart.setTotalAmount(0L);
             cartRepository.save(cart);
         }
         
@@ -254,7 +254,7 @@ public class CartServiceImpl implements CartService {
         }
         
         // Calculate total amount from cart items
-        BigDecimal totalAmount = cart.getTotalAmount();
+        Long totalAmount = cart.getTotalAmount();
         
         // Create checkout result
         Map<String, Object> checkoutResult = new HashMap<>();
@@ -262,7 +262,7 @@ public class CartServiceImpl implements CartService {
         checkoutResult.put("subtotal", totalAmount);
         
         // Process voucher if provided
-        BigDecimal discountAmount = BigDecimal.ZERO;
+        Long discountAmount = 0L;
         
         if (checkoutReqDto.getMemberVoucherId() != null) {
             // Find the voucher and verify it exists and is available for this member
@@ -286,15 +286,15 @@ public class CartServiceImpl implements CartService {
             }
             
             // Apply discount
-            discountAmount = BigDecimal.valueOf(voucher.getDiscountAmount());
+            discountAmount = voucher.getDiscountAmount();
             
             // Ensure discount doesn't exceed total
-            if (discountAmount.compareTo(totalAmount) > 0) {
+            if (discountAmount > totalAmount) {
                 discountAmount = totalAmount;
             }
             
             // Add voucher info to result
-            BigDecimal finalDiscountAmount = discountAmount;
+            Long finalDiscountAmount = discountAmount;
             checkoutResult.put("voucher", new HashMap<String, Object>() {{
                 put("id", memberVoucher.getId());
                 put("code", memberVoucher.getCode());
@@ -303,7 +303,7 @@ public class CartServiceImpl implements CartService {
         }
         
         checkoutResult.put("discountAmount", discountAmount);
-        checkoutResult.put("finalTotal", totalAmount.subtract(discountAmount));
+        checkoutResult.put("finalTotal", totalAmount - discountAmount);
         
         return new ResponseDto(checkoutResult);
     }
@@ -315,7 +315,7 @@ public class CartServiceImpl implements CartService {
         
         Cart cart = new Cart();
         cart.setMember(member);
-        cart.setTotalAmount(BigDecimal.ZERO);
+        cart.setTotalAmount(0L);
         
         return cartRepository.save(cart);
     }

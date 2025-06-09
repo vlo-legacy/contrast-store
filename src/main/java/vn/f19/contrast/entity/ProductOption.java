@@ -3,8 +3,6 @@ package vn.f19.contrast.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
-import java.math.BigDecimal;
-
 @Entity
 @Table(name = "product_options")
 @Data
@@ -24,8 +22,8 @@ public class ProductOption extends Audit {
     @Column(nullable = false)
     private String optionType; // SIZE, SUGAR_LEVEL, ICE_LEVEL, TOPPING
 
-    @Column(precision = 19, scale = 2)
-    private BigDecimal additionalPrice = BigDecimal.ZERO;
+    @Column
+    private Long additionalPrice = 0L;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "product_id")

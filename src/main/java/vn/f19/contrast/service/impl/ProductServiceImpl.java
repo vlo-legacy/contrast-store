@@ -32,8 +32,7 @@ import vn.f19.contrast.util.MinioUtils;
 import vn.f19.contrast.dto.res.CategoryProductsResDto;
 import vn.f19.contrast.repository.CategoryRepository;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -410,10 +409,8 @@ public class ProductServiceImpl implements ProductService {
         product.setDiscountPercentage(discountPercentage);
         
             // Calculate discounted price
-            BigDecimal discountAmount = product.getPrice()
-                    .multiply(BigDecimal.valueOf(discountPercentage))
-                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-            product.setDiscountedPrice(product.getPrice().subtract(discountAmount));
+            Long discountAmount = product.getPrice() * discountPercentage / 100;
+            product.setDiscountedPrice(product.getPrice() - discountAmount);
         } else {
             product.setDiscountPercentage(0);
             product.setDiscountedPrice(null);
@@ -433,7 +430,7 @@ public class ProductServiceImpl implements ProductService {
         ProductReqDto productReqDto = new ProductReqDto();
             if (jsonObject.has("name")) productReqDto.setName(jsonObject.getString("name"));
             if (jsonObject.has("description")) productReqDto.setDescription(jsonObject.getString("description"));
-            if (jsonObject.has("price")) productReqDto.setPrice(new BigDecimal(jsonObject.getString("price")));
+            if (jsonObject.has("price")) productReqDto.setPrice(jsonObject.getLong("price"));
             if (jsonObject.has("category")) productReqDto.setCategory(jsonObject.getString("category"));
             if (jsonObject.has("storeId")) productReqDto.setStoreId(jsonObject.getLong("storeId"));
             if (jsonObject.has("isDiscounted")) productReqDto.setIsDiscounted(jsonObject.getBoolean("isDiscounted"));

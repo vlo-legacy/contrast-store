@@ -9,8 +9,7 @@ import vn.f19.contrast.entity.Product;
 import vn.f19.contrast.entity.Store;
 import vn.f19.contrast.util.FileUrlUtils;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Date;
@@ -79,10 +78,8 @@ public abstract class ProductMapper {
     @AfterMapping
     public void calculateDiscountedPrice(@MappingTarget Product product) {
         if (Boolean.TRUE.equals(product.getIsDiscounted()) && product.getDiscountPercentage() > 0) {
-            BigDecimal discountAmount = product.getPrice()
-                    .multiply(BigDecimal.valueOf(product.getDiscountPercentage()))
-                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-            product.setDiscountedPrice(product.getPrice().subtract(discountAmount));
+            Long discountAmount = product.getPrice() * product.getDiscountPercentage() / 100;
+            product.setDiscountedPrice(product.getPrice() - discountAmount);
         } else if (product.getIsDiscounted() == null || !product.getIsDiscounted()) {
             product.setDiscountedPrice(null);
         }

@@ -38,7 +38,7 @@ import vn.f19.contrast.service.kafka.KafkaProducerService;
 import vn.f19.contrast.dto.res.OrderStatisticsDto;
 import vn.f19.contrast.dto.res.UserStatisticsDto;
 
-import java.math.BigDecimal;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -86,7 +86,7 @@ public class OrderServiceImpl implements OrderService {
         order.setPickupTime(orderReqDto.getPickupTime());
 
         // Process order items
-        BigDecimal totalAmount = BigDecimal.ZERO;
+        Long totalAmount = 0L;
 
         for (OrderItemReqDto itemReqDto : orderReqDto.getItems()) {
             // Verify product exists
@@ -100,14 +100,14 @@ public class OrderServiceImpl implements OrderService {
             orderItem.setSpecialInstructions(itemReqDto.getSpecialInstructions());
 
             // Get product price (applying discount if applicable)
-            BigDecimal unitPrice = Boolean.TRUE.equals(product.getIsDiscounted()) && product.getDiscountedPrice() != null
+            Long unitPrice = Boolean.TRUE.equals(product.getIsDiscounted()) && product.getDiscountedPrice() != null
                     ? product.getDiscountedPrice()
                     : product.getPrice();
 
             orderItem.setUnitPrice(unitPrice);
 
             // Process selected options
-            BigDecimal optionsPrice = BigDecimal.ZERO;
+            Long optionsPrice = 0L;
             if (itemReqDto.getSelectedOptions() != null && !itemReqDto.getSelectedOptions().isEmpty()) {
                 // Create a new list for selected options instead of sharing the reference
                 orderItem.setSelectedOptions(new ArrayList<>(itemReqDto.getSelectedOptions()));
@@ -117,21 +117,21 @@ public class OrderServiceImpl implements OrderService {
                     ProductOption option = productOptionRepository.findById(optionId)
                             .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tùy chọn sản phẩm với mã: " + optionId));
 
-                    optionsPrice = optionsPrice.add(option.getAdditionalPrice());
+                    optionsPrice += option.getAdditionalPrice();
                 }
             } else {
                 orderItem.setSelectedOptions(new ArrayList<>());
             }
 
             // Calculate total price for this item
-            BigDecimal itemTotal = unitPrice.add(optionsPrice).multiply(BigDecimal.valueOf(itemReqDto.getQuantity()));
+            Long itemTotal = (unitPrice + optionsPrice) * itemReqDto.getQuantity();
             orderItem.setTotalPrice(itemTotal);
 
             // Add to order
             order.addItem(orderItem);
 
             // Add to total order amount
-            totalAmount = totalAmount.add(itemTotal);
+            totalAmount += itemTotal;
         }
 
         order.setTotalAmount(totalAmount);
@@ -156,15 +156,15 @@ public class OrderServiceImpl implements OrderService {
             }
 
             // Apply discount
-            BigDecimal discountAmount = BigDecimal.valueOf(voucher.getDiscountAmount());
+            Long discountAmount = voucher.getDiscountAmount();
 
             // Ensure discount doesn't exceed total
-            if (discountAmount.compareTo(totalAmount) > 0) {
+            if (discountAmount > totalAmount) {
                 discountAmount = totalAmount;
             }
 
             order.setDiscountAmount(discountAmount);
-            order.setTotalAmount(totalAmount.subtract(discountAmount));
+            order.setTotalAmount(totalAmount - discountAmount);
             order.setMemberVoucher(memberVoucher);
 
             // Mark voucher as reserved for this order
@@ -173,7 +173,7 @@ public class OrderServiceImpl implements OrderService {
             memberVoucher.setUsageReference(order.getOrderNumber());
             memberVoucherRepository.save(memberVoucher);
         } else {
-            order.setDiscountAmount(BigDecimal.ZERO);
+            order.setDiscountAmount(0L);
         }
 
         // Save order
@@ -454,7 +454,7 @@ public class OrderServiceImpl implements OrderService {
         order.setReceiverPhone(cartToOrderReqDto.getPhoneNumber());
 
         // Convert cart items to order items
-        BigDecimal totalAmount = BigDecimal.ZERO;
+        Long totalAmount = 0L;
 
         for (CartItem cartItem : cart.getItems()) {
             Product product = cartItem.getProduct();
@@ -482,7 +482,7 @@ public class OrderServiceImpl implements OrderService {
             order.addItem(orderItem);
 
             // Add to total order amount
-            totalAmount = totalAmount.add(cartItem.getTotalPrice());
+            totalAmount += cartItem.getTotalPrice();
         }
 
         order.setTotalAmount(totalAmount);
@@ -507,15 +507,15 @@ public class OrderServiceImpl implements OrderService {
             }
 
             // Apply discount
-            BigDecimal discountAmount = BigDecimal.valueOf(voucher.getDiscountAmount());
+            Long discountAmount = voucher.getDiscountAmount();
 
             // Ensure discount doesn't exceed total
-            if (discountAmount.compareTo(totalAmount) > 0) {
+            if (discountAmount > totalAmount) {
                 discountAmount = totalAmount;
             }
 
             order.setDiscountAmount(discountAmount);
-            order.setTotalAmount(totalAmount.subtract(discountAmount));
+            order.setTotalAmount(totalAmount - discountAmount);
             order.setMemberVoucher(memberVoucher);
 
             // Mark voucher as reserved for this order
@@ -524,7 +524,7 @@ public class OrderServiceImpl implements OrderService {
             memberVoucher.setUsageReference(order.getOrderNumber());
             memberVoucherRepository.save(memberVoucher);
         } else {
-            order.setDiscountAmount(BigDecimal.ZERO);
+            order.setDiscountAmount(0L);
         }
 
         // Save order
@@ -559,8 +559,8 @@ public class OrderServiceImpl implements OrderService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với id " + idOrder + " hoặc trạng thái đơn hàng không đúng"));
 
         // Calculate original total amount before any discounts
-        BigDecimal originalTotalAmount = orderUpdate.getTotalAmount().add(
-                orderUpdate.getDiscountAmount() != null ? orderUpdate.getDiscountAmount() : BigDecimal.ZERO);
+        Long originalTotalAmount = orderUpdate.getTotalAmount() +
+                (orderUpdate.getDiscountAmount() != null ? orderUpdate.getDiscountAmount() : 0L);
 
         // Check if order already has a voucher
         if (!ObjectUtils.isEmpty(orderUpdate.getMemberVoucher())) {
@@ -600,16 +600,16 @@ public class OrderServiceImpl implements OrderService {
         }
 
         // Calculate new discount amount
-        BigDecimal newDiscountAmount = BigDecimal.valueOf(voucher.getDiscountAmount());
+        Long newDiscountAmount = voucher.getDiscountAmount();
 
         // Ensure discount doesn't exceed original total amount
-        if (newDiscountAmount.compareTo(originalTotalAmount) > 0) {
+        if (newDiscountAmount > originalTotalAmount) {
             newDiscountAmount = originalTotalAmount;
         }
 
         // Apply new voucher and update order totals
         orderUpdate.setDiscountAmount(newDiscountAmount);
-        orderUpdate.setTotalAmount(originalTotalAmount.subtract(newDiscountAmount));
+        orderUpdate.setTotalAmount(originalTotalAmount - newDiscountAmount);
         orderUpdate.setMemberVoucher(memberVoucher);
 
         // Mark new voucher as reserved for this order
@@ -709,10 +709,10 @@ public class OrderServiceImpl implements OrderService {
      * @param order The order to remove voucher from
      * @return The original total amount before any discounts
      */
-    private BigDecimal removeVoucherFromOrder(Order order) {
+    private Long removeVoucherFromOrder(Order order) {
         // Calculate original total amount before any discounts
-        BigDecimal originalTotalAmount = order.getTotalAmount().add(
-                order.getDiscountAmount() != null ? order.getDiscountAmount() : BigDecimal.ZERO);
+        Long originalTotalAmount = order.getTotalAmount() +
+                (order.getDiscountAmount() != null ? order.getDiscountAmount() : 0L);
 
         if (order.getMemberVoucher() != null) {
             MemberVoucher memberVoucher = order.getMemberVoucher();
@@ -725,7 +725,7 @@ public class OrderServiceImpl implements OrderService {
 
             // Remove voucher from order
             order.setMemberVoucher(null);
-            order.setDiscountAmount(BigDecimal.ZERO);
+            order.setDiscountAmount(0L);
             order.setTotalAmount(originalTotalAmount);
         }
 
