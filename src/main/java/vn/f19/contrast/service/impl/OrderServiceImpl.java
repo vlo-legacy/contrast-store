@@ -297,6 +297,9 @@ public class OrderServiceImpl implements OrderService {
         order.setPaymentStatus(newPaymentStatus);
         Order updatedOrder = orderRepository.save(order);
 
+        NotifyDto notifyDto = new NotifyDto(order);
+        kafkaProducerService.sendNotify(notifyDto);
+
         return new ResponseDto(orderMapper.toDto(updatedOrder));
     }
 
