@@ -24,7 +24,7 @@ public class ProductOption extends Audit {
     @Column(nullable = false)
     private String optionType; // SIZE, SUGAR_LEVEL, ICE_LEVEL, TOPPING
 
-    @Column(precision = 19)
+    @Column(precision = 19, scale = 2)
     private BigDecimal additionalPrice = BigDecimal.ZERO;
 
     @ManyToOne(fetch = FetchType.LAZY)
