@@ -4,7 +4,7 @@ import lombok.Data;
 
 @Data
 public class ProductOptionsFilter {
-    private String keyWord;
+    private String keyword;
     private String optionType;
     private Long productId;
 }

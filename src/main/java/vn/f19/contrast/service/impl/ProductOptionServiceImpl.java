@@ -52,7 +52,7 @@ public class ProductOptionServiceImpl implements ProductOptionService {
 //        Specification<ProductOption> productOptionSpecification = productOptionSpecification(productOptionsFilter);
         Page<ProductOption> productOptions = productOptionRepository
                 .search(
-                        productOptionsFilter.getKeyWord(),
+                        productOptionsFilter.getKeyword(),
                         productOptionsFilter.getOptionType(),
                         productOptionsFilter.getProductId(),
                         pageable);
@@ -126,8 +126,8 @@ public class ProductOptionServiceImpl implements ProductOptionService {
         return (root, query, criteriaBuilder) -> {
             List<Predicate> predicates = new ArrayList<>();
 
-            if (productOptionsFilter.getKeyWord() != null && !productOptionsFilter.getKeyWord().isEmpty()) {
-                predicates.add(criteriaBuilder.like(root.get("keyWord"), "%" + productOptionsFilter.getKeyWord() + "%"));
+            if (productOptionsFilter.getKeyword() != null && !productOptionsFilter.getKeyword().isEmpty()) {
+                predicates.add(criteriaBuilder.like(root.get("keyWord"), "%" + productOptionsFilter.getKeyword() + "%"));
             }
 
             if (productOptionsFilter.getOptionType() != null && !productOptionsFilter.getOptionType().isEmpty()) {
