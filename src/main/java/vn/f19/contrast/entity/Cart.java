@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -27,7 +28,7 @@ public class Cart extends Audit {
     private List<CartItem> items = new ArrayList<>();
 
     @Column(nullable = false)
-    private Long totalAmount = 0L;
+    private BigDecimal totalAmount = BigDecimal.ZERO;
 
     // Helper method to add an item to the cart
     public void addItem(CartItem item) {
@@ -46,7 +47,7 @@ public class Cart extends Audit {
     // Helper method to update the total amount
     public void updateTotalAmount() {
         this.totalAmount = items.stream()
-                .mapToLong(CartItem::getTotalPrice)
-                .sum();
+                .map(CartItem::getTotalPrice)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 } 

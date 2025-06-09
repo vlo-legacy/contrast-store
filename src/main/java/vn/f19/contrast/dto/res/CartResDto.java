@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -24,7 +25,7 @@ public class CartResDto {
     private List<CartItemResDto> items;
     
     @Schema(description = "Tổng giá trị của giỏ hàng (VNĐ)", example = "158000")
-    private Long totalAmount;
+    private BigDecimal totalAmount;
     
     @Schema(description = "Thời điểm tạo giỏ hàng", example = "2023-06-15T10:30:00")
     private LocalDateTime createdAt;

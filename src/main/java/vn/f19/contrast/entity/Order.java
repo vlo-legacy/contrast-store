@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import vn.f19.contrast.constant.OrderStatus;
 import vn.f19.contrast.constant.PaymentStatus;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,7 +39,7 @@ public class Order extends Audit {
     private MemberVoucher memberVoucher;
     
     @Column
-    private Long discountAmount;
+    private BigDecimal discountAmount;
     
     @Column
     private LocalDateTime pickupTime;
@@ -47,7 +48,7 @@ public class Order extends Audit {
     private List<OrderItem> items = new ArrayList<>();
 
     @Column(nullable = false)
-    private Long totalAmount;
+    private BigDecimal totalAmount;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

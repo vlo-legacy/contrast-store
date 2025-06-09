@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,10 +32,10 @@ public class OrderItem extends Audit {
     private Integer quantity;
 
     @Column(nullable = false)
-    private Long unitPrice;
+    private BigDecimal unitPrice;
 
     @Column(nullable = false)
-    private Long totalPrice;
+    private BigDecimal totalPrice;
 
     @ElementCollection
     @CollectionTable(name = "order_item_options", 

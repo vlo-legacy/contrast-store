@@ -7,6 +7,8 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -23,7 +25,7 @@ public class ProductOptionReqDto {
     private String optionType;
     
     @Schema(description = "Giá phụ thu cho tùy chọn này (VNĐ)", example = "10000", defaultValue = "0")
-    private Long additionalPrice = 0L;
+    private BigDecimal additionalPrice = BigDecimal.ZERO;
     
     @NotNull(message = "ID sản phẩm không được để trống")
     @Schema(description = "ID của sản phẩm mà tùy chọn này thuộc về", example = "1", required = true)

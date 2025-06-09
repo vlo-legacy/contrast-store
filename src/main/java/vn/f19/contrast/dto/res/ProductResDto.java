@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Data
@@ -23,7 +24,7 @@ public class ProductResDto {
     private String description;
     
     @Schema(description = "Giá gốc của sản phẩm (VNĐ)", example = "59000")
-    private Long price;
+    private BigDecimal price;
     
     @Schema(description = "URL hình ảnh của sản phẩm", example = "https://contrast.vn/images/products/tra-nhan.jpg")
     private String imageUrl;
@@ -44,7 +45,7 @@ public class ProductResDto {
     private Integer discountPercentage;
     
     @Schema(description = "Giá đã giảm của sản phẩm (VNĐ)", example = "47200")
-    private Long discountedPrice;
+    private BigDecimal discountedPrice;
     
     @Schema(description = "Đánh dấu sản phẩm có sẵn để bán không", example = "true")
     private Boolean isAvailable;

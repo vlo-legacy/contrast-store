@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Data
@@ -24,7 +25,7 @@ public class ProductOptionResDto {
     private String optionType;
     
     @Schema(description = "Giá phụ thu cho tùy chọn này (VNĐ)", example = "10000")
-    private Long additionalPrice;
+    private BigDecimal additionalPrice;
     
     @Schema(description = "ID của sản phẩm mà tùy chọn này thuộc về", example = "1")
     private Long productId;
@@ -38,7 +39,7 @@ public class ProductOptionResDto {
     @Schema(description = "Thời điểm cập nhật tùy chọn gần nhất", example = "2023-06-16T15:45:00")
     private LocalDateTime updatedAt;
 
-    public ProductOptionResDto(Long id, String name, String optionType, Long additionalPrice, Long productId, String productName) {
+    public ProductOptionResDto(Long id, String name, String optionType, BigDecimal additionalPrice, Long productId, String productName) {
         this.id = id;
         this.name = name;
         this.optionType = optionType;

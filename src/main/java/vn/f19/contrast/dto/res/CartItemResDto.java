@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -30,10 +31,10 @@ public class CartItemResDto {
     private Integer quantity;
     
     @Schema(description = "Đơn giá của sản phẩm (VNĐ)", example = "59000")
-    private Long unitPrice;
+    private BigDecimal unitPrice;
     
     @Schema(description = "Tổng giá trị của mục này (gồm tùy chọn và số lượng) (VNĐ)", example = "158000")
-    private Long totalPrice;
+    private BigDecimal totalPrice;
     
     @Schema(description = "Danh sách các tùy chọn đã chọn cho sản phẩm này")
     private List<ProductOptionResDto> selectedOptions;

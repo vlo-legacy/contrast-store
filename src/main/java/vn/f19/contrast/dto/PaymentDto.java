@@ -8,6 +8,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
+
 @Data
 @Builder
 @AllArgsConstructor
@@ -16,7 +18,7 @@ public class PaymentDto {
     private static final ObjectMapper SHARED_MAPPER = new ObjectMapper();
     
     private Long walletTxnId;
-    private Long amount;
+    private BigDecimal amount;
     private Long orderId;
     private String status;
     
@@ -33,7 +35,7 @@ public class PaymentDto {
         }
         
         if (jsonNode.has("amount")) {
-            this.amount = jsonNode.get("amount").asLong();
+            this.amount = new BigDecimal(jsonNode.get("amount").asText());
         }
         
         if (jsonNode.has("orderId")) {

@@ -6,6 +6,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -23,16 +24,16 @@ public class CartCheckoutResDto {
     private Integer totalItems;
     
     @Schema(description = "Tổng giá trị đơn hàng (VNĐ)", example = "158000")
-    private Long totalAmount;
+    private BigDecimal totalAmount;
     
     @Schema(description = "Thông tin voucher áp dụng (nếu có)")
     private VoucherInfoDto voucher;
     
     @Schema(description = "Số tiền giảm giá từ voucher (VNĐ)", example = "100000")
-    private Long discountAmount;
+    private BigDecimal discountAmount;
     
     @Schema(description = "Số tiền thanh toán sau khi áp dụng voucher (VNĐ)", example = "58000")
-    private Long finalAmount;
+    private BigDecimal finalAmount;
     
     @Data
     @NoArgsConstructor

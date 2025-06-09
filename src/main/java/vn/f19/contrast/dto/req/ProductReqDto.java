@@ -8,6 +8,8 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -24,7 +26,7 @@ public class ProductReqDto {
     @NotNull(message = "Giá sản phẩm không được để trống")
     @Positive(message = "Giá sản phẩm phải là số dương")
     @Schema(description = "Giá gốc của sản phẩm (VNĐ)", example = "59000", required = true)
-    private Long price;
+    private BigDecimal price;
     
     @NotBlank(message = "URL hình ảnh không được để trống")
     @Schema(description = "URL hình ảnh của sản phẩm", example = "https://contrast.vn/images/products/tra-nhan.jpg", required = true)

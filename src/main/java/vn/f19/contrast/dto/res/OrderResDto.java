@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import vn.f19.contrast.constant.OrderStatus;
 import vn.f19.contrast.constant.PaymentStatus;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Date;
 import java.util.List;
@@ -45,7 +46,7 @@ public class OrderResDto {
     private String voucherCode;
     
     @Schema(description = "Số tiền giảm giá từ voucher (VNĐ)", example = "100000")
-    private Long discountAmount;
+    private BigDecimal discountAmount;
     
     @Schema(description = "Thời gian nhận hàng", example = "2023-06-15T20:30:00")
     private LocalDateTime pickupTime;
@@ -54,7 +55,7 @@ public class OrderResDto {
     private List<OrderItemResDto> items;
     
     @Schema(description = "Tổng giá trị đơn hàng (VNĐ)", example = "158000")
-    private Long totalAmount;
+    private BigDecimal totalAmount;
     
     @Schema(description = "Trạng thái xử lý đơn hàng", example = "PENDING")
     private OrderStatus status;
