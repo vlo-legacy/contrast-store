@@ -367,7 +367,7 @@ public class ProductServiceImpl implements ProductService {
             try {
                     minioUtils.removeFile(bucketName, product.getImageUrl());
             } catch (Exception e) {
-                log.error("Lỗi khi xóa hình ảnh sản phẩm: {}", e.getMessage());
+                log.error("Lỗi khi xóa hình ảnh sản phẩm");
             }
         }
         
@@ -445,7 +445,7 @@ public class ProductServiceImpl implements ProductService {
         return productReqDto;
         } catch (Exception e) {
             log.error("Error parsing product data: ", e);
-            throw new BadRequestException("Dữ liệu không hợp lệ: " + e.getMessage());
+            throw new BadRequestException("Dữ liệu không hợp lệ");
         }
     }
     
