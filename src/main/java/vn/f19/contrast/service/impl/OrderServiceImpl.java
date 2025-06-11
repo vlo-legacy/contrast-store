@@ -694,11 +694,13 @@ public class OrderServiceImpl implements OrderService {
                 return new ResponseDto("Đang xử lý thanh toán cho đơn hàng: " + order.getOrderNumber());
             } catch (Exception e) {
                 // Specific payment processing error
-                throw new BadRequestException("Lỗi xử lý thanh toán: " + e.getMessage());
+                log.error(e.getMessage());
+                throw new BadRequestException("Lỗi xử lý thanh toán" );
             }
         } catch (Exception e) {
+            log.error(e.getMessage());
             // Handle payment failure (general)
-            throw new BadRequestException("Thanh toán thất bại: " + e.getMessage());
+            throw new BadRequestException("Thanh toán thất bại" );
         }
     }
 

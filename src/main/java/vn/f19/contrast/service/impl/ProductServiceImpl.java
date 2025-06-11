@@ -98,7 +98,7 @@ public class ProductServiceImpl implements ProductService {
             return createProduct(productReqDto);
         } catch (Exception e) {
             log.error("Error creating product with image: ", e);
-            throw new BadRequestException("Không thể tạo sản phẩm: " + e.getMessage());
+            throw new BadRequestException("Không thể tạo sản phẩm" );
         }
     }
 
@@ -163,7 +163,7 @@ public class ProductServiceImpl implements ProductService {
             return updateProduct(id, productReqDto);
         } catch (Exception e) {
             log.error("Error updating product with image: ", e);
-            throw new BadRequestException("Không thể cập nhật sản phẩm: " + e.getMessage());
+            throw new BadRequestException("Không thể cập nhật sản phẩm");
         }
     }
 
@@ -374,7 +374,7 @@ public class ProductServiceImpl implements ProductService {
             productRepository.delete(product);
         return new ResponseDto("Xóa sản phẩm thành công");
         } catch (Exception e) {
-            throw new BadRequestException("Không thể xóa sản phẩm: " + e.getMessage());
+            throw new BadRequestException("Không thể xóa sản phẩm");
         }
     }
 
@@ -462,7 +462,7 @@ public class ProductServiceImpl implements ProductService {
             return filename;
         } catch (Exception e) {
             log.error("Error uploading product image: ", e);
-            throw new BadRequestException("Không thể tải lên hình ảnh: " + e.getMessage());
+            throw new BadRequestException("Không thể tải lên hình ảnh");
         }
     }
 
