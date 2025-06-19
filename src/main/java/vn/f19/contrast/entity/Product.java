@@ -8,7 +8,9 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Entity
 @Table(name = "products")
@@ -52,10 +54,16 @@ public class Product extends Audit {
     @JoinColumn(name = "category_id")
     private Category category;
     
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "store_id")
-    private Store store;
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+        name = "product_stores",
+        joinColumns = @JoinColumn(name = "product_id"),
+        inverseJoinColumns = @JoinColumn(name = "store_id")
+    )
+    @Builder.Default
+    private Set<Store> stores = new HashSet<>();
 
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
     private List<ProductOption> options = new ArrayList<>();
 } 

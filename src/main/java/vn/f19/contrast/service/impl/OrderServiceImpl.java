@@ -462,7 +462,11 @@ public class OrderServiceImpl implements OrderService {
         for (CartItem cartItem : cart.getItems()) {
             Product product = cartItem.getProduct();
 
-            if(!Objects.equals(product.getStore().getId(),cartToOrderReqDto.getStoreId())){
+            // Check if product is available in the selected store
+            boolean isProductInStore = product.getStores().stream()
+                    .anyMatch(productStore -> Objects.equals(productStore.getId(), cartToOrderReqDto.getStoreId()));
+            
+            if (!isProductInStore) {
                 throw new BadRequestException("Sản phẩm " + product.getName() + " không có ở cửa hàng chọn giao !");
             }
 

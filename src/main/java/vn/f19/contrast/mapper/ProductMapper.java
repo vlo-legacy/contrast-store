@@ -15,6 +15,8 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public abstract class ProductMapper {
@@ -28,8 +30,7 @@ public abstract class ProductMapper {
     @Mapping(target = "price", source = "price")
     @Mapping(target = "imageUrl", expression = "java(fileUrlUtils.buildFileUrl(product.getImageUrl()))")
     @Mapping(target = "category", source = "category.code")
-    @Mapping(target = "storeId", source = "store.id")
-    @Mapping(target = "storeName", source = "store.name")
+    @Mapping(target = "stores", expression = "java(mapStores(product.getStores()))")
     @Mapping(target = "isDiscounted", source = "isDiscounted")
     @Mapping(target = "discountPercentage", source = "discountPercentage")
     @Mapping(target = "discountedPrice", source = "discountedPrice")
@@ -47,14 +48,14 @@ public abstract class ProductMapper {
     @Mapping(target = "price", source = "productReqDto.price")
     @Mapping(target = "imageUrl", source = "productReqDto.imageUrl")
     @Mapping(target = "category", source = "category")
-    @Mapping(target = "store", source = "store")
+    @Mapping(target = "stores", source = "stores")
     @Mapping(target = "isDiscounted", source = "productReqDto.isDiscounted")
     @Mapping(target = "discountPercentage", source = "productReqDto.discountPercentage")
     @Mapping(target = "isAvailable", source = "productReqDto.isAvailable")
     @Mapping(target = "quantity", expression = "java(productReqDto.getQuantity() != null ? productReqDto.getQuantity() : 0)")
     @Mapping(target = "discountedPrice", ignore = true)
     @Mapping(target = "options", ignore = true)
-    public abstract Product createEntityFromDto(ProductReqDto productReqDto, Category category, Store store);
+    public abstract Product createEntityFromDto(ProductReqDto productReqDto, Category category, Set<Store> stores);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "code", ignore = true)
@@ -63,7 +64,7 @@ public abstract class ProductMapper {
     @Mapping(target = "price", source = "productReqDto.price")
     @Mapping(target = "imageUrl", source = "productReqDto.imageUrl")
     @Mapping(target = "category", source = "category")
-    @Mapping(target = "store", source = "store")
+    @Mapping(target = "stores", source = "stores")
     @Mapping(target = "isDiscounted", source = "productReqDto.isDiscounted")
     @Mapping(target = "discountPercentage", source = "productReqDto.discountPercentage")
     @Mapping(target = "isAvailable", source = "productReqDto.isAvailable")
@@ -74,7 +75,16 @@ public abstract class ProductMapper {
     @Mapping(target = "createdDate", ignore = true)
     @Mapping(target = "updatedBy", ignore = true)
     @Mapping(target = "updatedDate", ignore = true)
-    public abstract void updateEntityFromDto(ProductReqDto productReqDto, @MappingTarget Product product, Category category, Store store);
+    public abstract void updateEntityFromDto(ProductReqDto productReqDto, @MappingTarget Product product, Category category, Set<Store> stores);
+
+    protected Set<ProductResDto.StoreInfo> mapStores(Set<Store> stores) {
+        if (stores == null) {
+            return null;
+        }
+        return stores.stream()
+                .map(store -> new ProductResDto.StoreInfo(store.getId(), store.getName()))
+                .collect(Collectors.toSet());
+    }
 
     @AfterMapping
     public void calculateDiscountedPrice(@MappingTarget Product product) {
@@ -89,21 +99,15 @@ public abstract class ProductMapper {
     }
 
     protected LocalDateTime convertToLocalDateTime(Date date) {
-        return date != null 
-                ? date.toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime() 
-                : null;
+        return date != null ? date.toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime() : null;
     }
-    
+
     protected String generateProductCode(Category category, String productName) {
-        if (category == null || productName == null) {
-            return "UNKNOWN-" + System.currentTimeMillis() % 10000;
-        }
-        
-        // Create a code based on category code and product name
-        String baseCode = category.getCode().toUpperCase() ;
-        
-        // Add timestamp to ensure uniqueness
-        return baseCode + "-" + System.currentTimeMillis() % 10000;
+        String categoryPrefix = category != null && category.getCode() != null ? 
+            category.getCode().toUpperCase().substring(0, Math.min(3, category.getCode().length())) : "PRD";
+        String namePrefix = productName != null && productName.length() > 0 ? 
+            productName.toUpperCase().substring(0, Math.min(3, productName.length())) : "XXX";
+        return categoryPrefix + "_" + namePrefix + "_" + System.currentTimeMillis();
     }
 }
    

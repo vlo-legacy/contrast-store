@@ -41,6 +41,8 @@ import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -64,15 +66,18 @@ public class ProductServiceImpl implements ProductService {
         // Find category by code
         Category category = categoryService.findCategoryByCode(productReqDto.getCategory());
         
-        // Find store by ID
-        Store store = null;
-        if (productReqDto.getStoreId() != null) {
-            store = storeRepository.findById(productReqDto.getStoreId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + productReqDto.getStoreId()));
+        // Find stores by IDs
+        Set<Store> stores = new HashSet<>();
+        if (productReqDto.getStoreIds() != null && !productReqDto.getStoreIds().isEmpty()) {
+            for (Long storeId : productReqDto.getStoreIds()) {
+                Store store = storeRepository.findById(storeId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + storeId));
+                stores.add(store);
+            }
         }
 
         // Create product entity using mapper
-        Product product = productMapper.createEntityFromDto(productReqDto, category, store);
+        Product product = productMapper.createEntityFromDto(productReqDto, category, stores);
         
         // Set audit information
         auditService.setCreationAudit(product);
@@ -111,17 +116,21 @@ public class ProductServiceImpl implements ProductService {
         // Find category by code
         Category category = categoryService.findCategoryByCode(productReqDto.getCategory());
         
-        // Find store by ID
-        Store store = null;
-        if (productReqDto.getStoreId() != null) {
-            store = storeRepository.findById(productReqDto.getStoreId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + productReqDto.getStoreId()));
-        } else if (product.getStore() != null) {
-            store = product.getStore();
+        // Find stores by IDs
+        Set<Store> stores = new HashSet<>();
+        if (productReqDto.getStoreIds() != null && !productReqDto.getStoreIds().isEmpty()) {
+            for (Long storeId : productReqDto.getStoreIds()) {
+                Store store = storeRepository.findById(storeId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng với mã: " + storeId));
+                stores.add(store);
+            }
+        } else {
+            // Keep existing stores if no new store IDs provided
+            stores = product.getStores();
         }
         
         // Update product fields using mapper
-        productMapper.updateEntityFromDto(productReqDto, product, category, store);
+        productMapper.updateEntityFromDto(productReqDto, product, category, stores);
         
         // Set audit information
         auditService.setUpdateAudit(product);
@@ -304,7 +313,8 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional(readOnly = true)
     public ResponseDto getNewArrivalsByStore(Store store) {
-        List<Product> products = productRepository.findTop10ByStoreOrderByCreatedDateDesc(store);
+        PageRequest pageRequest = PageRequest.of(0, 10);
+        List<Product> products = productRepository.findTop10ByStoreOrderByCreatedDateDesc(store, pageRequest);
         
         List<ProductResDto> productResDtos = products.stream()
                 .map(productMapper::toDto)
@@ -435,7 +445,11 @@ public class ProductServiceImpl implements ProductService {
             if (jsonObject.has("description")) productReqDto.setDescription(jsonObject.getString("description"));
             if (jsonObject.has("price")) productReqDto.setPrice(new BigDecimal(jsonObject.getString("price")));
             if (jsonObject.has("category")) productReqDto.setCategory(jsonObject.getString("category"));
-            if (jsonObject.has("storeId")) productReqDto.setStoreId(jsonObject.getLong("storeId"));
+            if (jsonObject.has("storeIds")) {
+                Set<Long> storeIds = new HashSet<>();
+                jsonObject.getJSONArray("storeIds").toList().forEach(id -> storeIds.add(Long.parseLong(id.toString())));
+                productReqDto.setStoreIds(storeIds);
+            }
             if (jsonObject.has("isDiscounted")) productReqDto.setIsDiscounted(jsonObject.getBoolean("isDiscounted"));
             if (jsonObject.has("discountPercentage")) productReqDto.setDiscountPercentage(jsonObject.getInt("discountPercentage"));
             if (jsonObject.has("isAvailable")) productReqDto.setIsAvailable(jsonObject.getBoolean("isAvailable"));

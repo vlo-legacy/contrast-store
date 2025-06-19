@@ -10,6 +10,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.util.Set;
 
 @Data
 @NoArgsConstructor
@@ -37,8 +38,8 @@ public class ProductReqDto {
     @Schema(description = "Danh mục sản phẩm", example = "TEA", required = true)
     private String category;
     
-    @Schema(description = "ID của cửa hàng mà sản phẩm thuộc về", example = "1")
-    private Long storeId;
+    @Schema(description = "Danh sách ID của các cửa hàng mà sản phẩm thuộc về", example = "[1, 2, 3]")
+    private Set<Long> storeIds;
     
     @Schema(description = "Đánh dấu sản phẩm có đang giảm giá không", example = "false", defaultValue = "false")
     private Boolean isDiscounted = false;

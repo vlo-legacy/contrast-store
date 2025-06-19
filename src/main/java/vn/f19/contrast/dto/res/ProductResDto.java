@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Set;
 
 @Data
 @NoArgsConstructor
@@ -32,11 +33,8 @@ public class ProductResDto {
     @Schema(description = "Danh mục sản phẩm", example = "TEA", allowableValues = {"TEA", "COFFEE", "MILK_TEA", "FRUIT_TEA", "SMOOTHIE"})
     private String category;
     
-    @Schema(description = "ID của cửa hàng", example = "1")
-    private Long storeId;
-    
-    @Schema(description = "Tên cửa hàng", example = "Chi nhánh Nguyễn Huệ")
-    private String storeName;
+    @Schema(description = "Danh sách thông tin cửa hàng")
+    private Set<StoreInfo> stores;
     
     @Schema(description = "Đánh dấu sản phẩm có đang giảm giá không", example = "true")
     private Boolean isDiscounted;
@@ -55,4 +53,16 @@ public class ProductResDto {
     
     @Schema(description = "Thời điểm cập nhật sản phẩm gần nhất", example = "2023-06-16T15:45:00")
     private LocalDateTime updatedAt;
+    
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Schema(description = "Thông tin cơ bản về cửa hàng")
+    public static class StoreInfo {
+        @Schema(description = "ID của cửa hàng", example = "1")
+        private Long id;
+        
+        @Schema(description = "Tên cửa hàng", example = "Chi nhánh Nguyễn Huệ")
+        private String name;
+    }
 } 
