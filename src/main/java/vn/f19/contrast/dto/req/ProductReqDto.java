@@ -46,7 +46,7 @@ public class ProductReqDto {
     
     @Schema(description = "Phần trăm giảm giá (1-100)", example = "20", defaultValue = "1")
     @Min(value = 1, message = "Phần trăm giảm giá phải nằm trong khoảng từ 1 đến 100")
-    private Integer discountPercentage = null;
+    private Integer discountPercentage = 0;
     
     @Schema(description = "Đánh dấu sản phẩm có sẵn để bán không", example = "true", defaultValue = "true")
     private Boolean isAvailable = true;
