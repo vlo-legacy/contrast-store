@@ -37,6 +37,10 @@ import vn.f19.contrast.service.OrderService;
 import vn.f19.contrast.service.kafka.KafkaProducerService;
 import vn.f19.contrast.dto.res.OrderStatisticsDto;
 import vn.f19.contrast.dto.res.UserStatisticsDto;
+import vn.f19.contrast.dto.res.DailySalesDto;
+import vn.f19.contrast.dto.res.MonthlySalesDto;
+import vn.f19.contrast.dto.res.YearToDateSalesDto;
+import vn.f19.contrast.dto.res.MonthlyChartDataDto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -917,5 +921,112 @@ public class OrderServiceImpl implements OrderService {
         );
 
         return new ResponseDto(statistics);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto getDailySalesTotals(LocalDate startDate, LocalDate endDate) {
+        List<Object[]> results = orderRepository.findDailySalesTotals(startDate, endDate);
+        
+        List<DailySalesDto> dailySales = new ArrayList<>();
+        for (Object[] result : results) {
+            LocalDate date = (LocalDate) result[0];
+            BigDecimal totalAmount = (BigDecimal) result[1];
+            dailySales.add(new DailySalesDto(date, totalAmount));
+        }
+        
+        return new ResponseDto(dailySales);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto getMonthlySalesTotals(LocalDateTime startDate, LocalDateTime endDate) {
+        List<Object[]> results = orderRepository.findMonthlySalesTotals(startDate, endDate);
+        
+        List<MonthlySalesDto> monthlySales = new ArrayList<>();
+        for (Object[] result : results) {
+            Integer year = (Integer) result[0];
+            Integer month = (Integer) result[1];
+            BigDecimal totalAmount = (BigDecimal) result[2];
+            monthlySales.add(new MonthlySalesDto(year, month, totalAmount));
+        }
+        
+        return new ResponseDto(monthlySales);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto getYearToDateSalesTotal() {
+        LocalDateTime now = LocalDateTime.now();
+        
+        // Tính từ đầu năm (1 tháng 1) đến cuối tháng hiện tại
+        LocalDateTime startOfYear = LocalDateTime.of(now.getYear(), 1, 1, 0, 0, 0);
+        LocalDateTime endOfCurrentMonth = LocalDateTime.of(now.getYear(), now.getMonthValue(), 
+                now.toLocalDate().lengthOfMonth(), 23, 59, 59);
+        
+        BigDecimal totalAmount = orderRepository.findYearToDateSalesTotal(startOfYear, endOfCurrentMonth);
+        
+        // Nếu không có doanh thu, trả về 0
+        if (totalAmount == null) {
+            totalAmount = BigDecimal.ZERO;
+        }
+        
+        YearToDateSalesDto yearToDateSales = new YearToDateSalesDto(
+                now.getYear(),
+                now.getMonthValue(),
+                totalAmount,
+                String.format("Tổng doanh thu từ tháng 1/%d đến tháng %d/%d", 
+                        now.getYear(), now.getMonthValue(), now.getYear())
+        );
+        
+        return new ResponseDto(yearToDateSales);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseDto getMonthlyChartData() {
+        LocalDateTime now = LocalDateTime.now();
+        Integer currentYear = now.getYear();
+        Integer currentMonth = now.getMonthValue();
+        
+        // Lấy dữ liệu doanh thu theo tháng từ database
+        List<Object[]> results = orderRepository.findMonthlyChartData(currentYear, currentMonth);
+        
+        // Tạo danh sách tên tháng
+        String[] monthNames = {
+            "Tháng 1", "Tháng 2", "Tháng 3", "Tháng 4", "Tháng 5", "Tháng 6",
+            "Tháng 7", "Tháng 8", "Tháng 9", "Tháng 10", "Tháng 11", "Tháng 12"
+        };
+        
+        // Tạo map để lưu dữ liệu theo tháng
+        Map<Integer, BigDecimal> monthlyAmounts = new HashMap<>();
+        for (Object[] result : results) {
+            Integer month = (Integer) result[0];
+            BigDecimal amount = (BigDecimal) result[1];
+            monthlyAmounts.put(month, amount);
+        }
+        
+        // Tạo danh sách data points từ tháng 1 đến tháng hiện tại
+        List<MonthlyChartDataDto.MonthlyDataPoint> monthlyData = new ArrayList<>();
+        BigDecimal totalYearToDate = BigDecimal.ZERO;
+        
+        for (int month = 1; month <= currentMonth; month++) {
+            BigDecimal amount = monthlyAmounts.getOrDefault(month, BigDecimal.ZERO);
+            monthlyData.add(new MonthlyChartDataDto.MonthlyDataPoint(
+                month, 
+                monthNames[month - 1], 
+                amount
+            ));
+            totalYearToDate = totalYearToDate.add(amount);
+        }
+        
+        MonthlyChartDataDto chartData = new MonthlyChartDataDto(
+            currentYear,
+            currentMonth,
+            monthlyData,
+            totalYearToDate
+        );
+        
+        return new ResponseDto(chartData);
     }
 } 

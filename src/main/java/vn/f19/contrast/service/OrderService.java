@@ -10,6 +10,7 @@ import vn.f19.contrast.dto.req.OrderReqDto;
 import vn.f19.contrast.dto.res.ResponseDto;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 public interface OrderService {
     ResponseDto createOrder(OrderReqDto orderReqDto);
@@ -41,4 +42,12 @@ public interface OrderService {
     ResponseDto reorder(Long orderId);
 
     ResponseDto getOrderStatistics();
+    
+    ResponseDto getDailySalesTotals(LocalDate startDate, LocalDate endDate);
+    
+    ResponseDto getMonthlySalesTotals(LocalDateTime startDate, LocalDateTime endDate);
+    
+    ResponseDto getYearToDateSalesTotal();
+    
+    ResponseDto getMonthlyChartData();
 }
