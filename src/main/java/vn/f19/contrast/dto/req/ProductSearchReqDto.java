@@ -32,4 +32,7 @@ public class ProductSearchReqDto {
     
     @Schema(description = "Số lượng sản phẩm tối đa cho mỗi danh mục khi nhóm", example = "5", defaultValue = "5")
     private Integer productsPerCategory = 5;
+    
+    @Schema(description = "Lọc theo trạng thái có sẵn", example = "true", defaultValue = "false")
+    private Boolean isAvailable = false;
 } 

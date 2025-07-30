@@ -55,7 +55,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
         "WHERE (:categoryIdsEmpty = true OR c.id IN (:categoryIds)) " +
         "AND (CAST(:storeId AS bigint) IS NULL OR ps.store_id = :storeId) " +
         "AND (CAST(:keyword AS text) IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', CAST(:keyword AS text), '%'))) " +
-        "AND p.is_available = true " +
+        "AND (CAST(:isAvailable AS boolean) IS NULL OR p.is_available = :isAvailable) " +
         "ORDER BY p.created_date DESC",
         countQuery = 
         "SELECT COUNT(DISTINCT p.id) FROM products p " +
@@ -64,13 +64,14 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
         "WHERE (:categoryIdsEmpty = true OR c.id IN (:categoryIds)) " +
         "AND (CAST(:storeId AS bigint) IS NULL OR ps.store_id = :storeId) " +
         "AND (CAST(:keyword AS text) IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', CAST(:keyword AS text), '%'))) " +
-        "AND p.is_available = true",
+        "AND (CAST(:isAvailable AS boolean) IS NULL OR p.is_available = :isAvailable)",
         nativeQuery = true)
     Page<Product> searchProductsWithNativeQuery(
         @Param("categoryIds") List<Long> categoryIds,
         @Param("categoryIdsEmpty") boolean categoryIdsEmpty,
         @Param("storeId") Long storeId,
         @Param("keyword") String keyword,
+        @Param("isAvailable") Boolean isAvailable,
         Pageable pageable);
         
     @Query(value = 
@@ -80,6 +81,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
         "WHERE c.id = :categoryId " +
         "AND (CAST(:storeId AS bigint) IS NULL OR ps.store_id = :storeId) " +
         "AND (CAST(:keyword AS text) IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', CAST(:keyword AS text), '%'))) " +
+        "AND (CAST(:isAvailable AS boolean) IS NULL OR p.is_available = :isAvailable) " +
         "ORDER BY p.created_date DESC " +
         "LIMIT :limit",
         nativeQuery = true)
@@ -87,5 +89,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
         @Param("categoryId") Long categoryId,
         @Param("storeId") Long storeId,
         @Param("keyword") String keyword,
+        @Param("isAvailable") Boolean isAvailable,
         @Param("limit") int limit);
 } 

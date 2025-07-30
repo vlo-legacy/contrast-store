@@ -489,7 +489,8 @@ public class ProductServiceImpl implements ProductService {
                 searchReqDto.getCategoryCodes(),
                 searchReqDto.getStoreId(), 
                 searchReqDto.getKeyword(), 
-                searchReqDto.getProductsPerCategory());
+                searchReqDto.getProductsPerCategory(),
+                searchReqDto.getIsAvailable());
         }
         
         // Default pagination if not provided
@@ -525,6 +526,7 @@ public class ProductServiceImpl implements ProductService {
             categoryIdsEmpty,
             searchReqDto.getStoreId(),
             searchReqDto.getKeyword(),
+            searchReqDto.getIsAvailable(),
             pageRequest
         );
         
@@ -535,11 +537,11 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional(readOnly = true)
     public ResponseDto getProductsGroupedByCategory(Long storeId, String keyword, Integer productsPerCategory) {
-        return getProductsGroupedByCategories(null, storeId, keyword, productsPerCategory);
+        return getProductsGroupedByCategories(null, storeId, keyword, productsPerCategory, null);
     }
     
     @Transactional(readOnly = true)
-    public ResponseDto getProductsGroupedByCategories(List<String> categoryCodes, Long storeId, String keyword, Integer productsPerCategory) {
+    public ResponseDto getProductsGroupedByCategories(List<String> categoryCodes, Long storeId, String keyword, Integer productsPerCategory, Boolean isAvailable) {
         // Default limit if not provided
         int limit = productsPerCategory != null ? productsPerCategory : 5;
         
@@ -573,6 +575,7 @@ public class ProductServiceImpl implements ProductService {
                 category.getId(),
                 storeId,
                 keyword,
+                isAvailable,
                 limit
             );
             
